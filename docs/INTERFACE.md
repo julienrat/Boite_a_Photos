@@ -108,8 +108,25 @@ Choix faits en construisant (à valider avec de vraies personnes) :
   copie est comparée **octet par octet** avant d'enlever quoi que ce soit (`menage.rs`).
   Le mot « Enlever » est choisi parce que le lexique interdit « supprimer » et « effacer ».
 - **Choisir l'endroit** (accueil, en bas) : « Les photos copiées sont rangées ici : Images ›
-  Photos du téléphone » + « Choisir un autre endroit » (boîte de choix de dossier du
-  bureau, `zenity`). Le choix est gardé dans `~/.config/boite-a-photos/reglages.txt`.
+  Photos du téléphone » + « Choisir un autre endroit ». Depuis le 17/12/2026, ce bouton
+  ouvre l'écran **« Où ranger les photos ? »** de la Boîte elle-même (avant : une fenêtre
+  de dossiers du bureau, `zenity`, que le public ne connaît pas, et un programme de plus).
+  Une liste de grands choix : Images (« C'est le plus simple »), Documents, Bureau, puis
+  chaque disque ou clé branché (« Il faudra le brancher à chaque copie »), et « L'endroit
+  actuel » s'il n'est aucun de ceux-là. Chacun : un dessin (dossier ou disque), son nom,
+  une phrase, et le chemin (« Documents › Photos du téléphone »). L'endroit retenu a un
+  cadre noir épais et une coche, comme le choix du téléphone (ni jaune, ni vert, ni
+  rouge). Un clic choisit et ramène à l'accueil, qui dit « C'est fait : les prochaines
+  photos copiées seront rangées dans … ». Les photos vont toujours dans un dossier
+  « Photos du téléphone » à cet endroit. Le choix est gardé dans
+  `~/.config/boite-a-photos/reglages.txt`. Les photos déjà copiées ne bougent pas (et
+  « Mes photos » montre celles du nouvel endroit).
+- **Il manque quelque chose à l'ordinateur** (17/12/2026) : si gvfs (ou `usbmuxd` pour un
+  iPhone) n'est pas installé, le téléphone ne sera jamais vu. La carte « Branchez le
+  téléphone » le dit en premier, dans un encadré : « Il manque quelque chose à
+  l'ordinateur pour lire le téléphone. Montrez ce message à un proche. Pour lui : sudo apt
+  install gvfs-backends gvfs-fuse ». C'est la **seule exception au lexique** : la fin du
+  message est pour le proche, pas pour la personne.
 - Le téléphone branché est montré sur fond blanc, pas vert : le vert est réservé à
   « à l'abri ».
 - « Ne débranchez pas le téléphone » est un encadré blanc : le jaune est réservé à

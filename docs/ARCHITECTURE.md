@@ -22,6 +22,8 @@ src/lib.rs            Bibliothèque `boite_a_photos` : toute la logique, testabl
   rangement.rs        Où ranger : Images › Photos du téléphone › année › « 11 - Novembre »
   copie.rs            Copie sûre, par morceaux : fichier temporaire → vérification → renommage, sans doublon
   doublons.rs         Photos identiques sur le téléphone (taille, puis début, puis contenu) : montrées une fois
+  endroits.rs         « Où ranger les photos ? » : Images, Documents, Bureau, disques branchés
+  installation.rs     Ce qui manquerait à l'ordinateur pour lire le téléphone (gvfs, usbmuxd)
   empreinte.rs        Empreinte d'un contenu (taille + FNV-1a + CRC-64), calculée par morceaux
   bibliotheque.rs     Toutes les photos (sur l'ordinateur et/ou le téléphone), triées par mois
   menage.rs           Enlever des photos du téléphone : copie vérifiée, rangée d'abord, ou poubelle
@@ -137,7 +139,8 @@ autorisation, et la surveillance ne doit pas s'arrêter de regarder pendant ce t
   `lire_photo` (tout en mémoire) ne sert plus qu'à montrer une photo.
   Un raté au milieu d'une copie : la photo est recommencée depuis le début (3 essais).
 - **Image d'une vidéo** (`vignettes::image_d_une_video`) : `ffmpegthumbnailer` (installé
-  avec Linux Mint pour les vignettes de Nemo), sinon `ffmpeg`, dans un fichier PNG
+  avec Linux Mint pour les vignettes de Nemo), sinon `totem-video-thumbnailer` (lecteur
+  « Vidéos » d'Ubuntu et de GNOME), sinon `ffmpeg`, dans un fichier PNG
   temporaire, 20 s au plus. Sur le téléphone, le chemin gvfs est donné tel quel : seul le
   début de la vidéo passe par le câble. Sans ces programmes : pas d'image, un dessin.
   « Regarder la vidéo » ouvre le fichier avec `xdg-open`.
@@ -205,9 +208,19 @@ sinon le décodage des photos est très lent avec `cargo run`.
 Envisagées plus tard (à ajouter seulement quand on en a besoin) : `kamadak-exif` (dates),
 `gio` (MTP via gvfs), `log` + `env_logger` (journal).
 
-Programmes du bureau utilisés s'ils sont là (aucun n'est obligatoire) : `ffmpegthumbnailer`
-ou `ffmpeg` (images des vidéos), `wmctrl` (ramener la fenêtre devant), `xdg-open`
-(regarder une vidéo), `gsettings` (fourni avec GLib).
+Programmes du bureau utilisés s'ils sont là (aucun n'est obligatoire) : `ffmpegthumbnailer`,
+`totem-video-thumbnailer` ou `ffmpeg` (images des vidéos), `wmctrl` (ramener la fenêtre
+devant), `xdg-open` (regarder une vidéo), `gsettings` (fourni avec GLib).
+
+Ce que l'AppImage ne peut pas emporter (17/12/2026) : les services gvfs du bureau
+(`gvfsd-mtp`, `gvfsd-afc`, `gvfsd-fuse`), `gio` et, pour un iPhone, `usbmuxd`. Ils sont
+livrés avec Cinnamon, GNOME, MATE et Xfce. `installation::chercher()` regarde au démarrage
+s'ils sont là (dans `/usr/libexec`, `/usr/lib/gvfs`… ; le dossier `$XDG_RUNTIME_DIR/gvfs`
+prouve que gvfs-fuse marche) et l'accueil dit ce qui manque. Le lanceur de l'AppImage
+(appimagetool actuel) est statique : pas de `libfuse2`, seulement `fusermount`. Le
+programme ne demande que libc, libm et libgcc_s (vérifié avec `ldd` sur la v0.1.0).
+Lire le téléphone sans gvfs (MTP et AFC réécrits en Rust) serait possible, mais long, et
+gvfs prend le téléphone dès qu'il est branché : non retenu.
 
 ## Paquets système (Debian / Ubuntu)
 

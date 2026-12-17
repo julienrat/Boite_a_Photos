@@ -15,10 +15,10 @@ Rendre le fichier exécutable, puis double-cliquer dessus (voir « Version AppIm
 2. Paquets système (Debian/Ubuntu) :
    ```
    sudo apt install build-essential pkg-config libfontconfig1-dev libxkbcommon-dev \
-                    gvfs-backends gvfs-fuse zenity
+                    gvfs-backends gvfs-fuse
    ```
-   Conseillés : `ffmpegthumbnailer` (images des vidéos ; sinon `ffmpeg`) et `wmctrl`
-   (ramène la fenêtre devant si le gestionnaire de fichiers s'ouvre quand même).
+   Conseillés : `ffmpegthumbnailer` (images des vidéos ; sinon `totem` ou `ffmpeg`) et
+   `wmctrl` (ramène la fenêtre devant si le gestionnaire de fichiers s'ouvre quand même).
 3. Ouvrir le dossier dans VS Code et accepter les extensions recommandées
    (rust-analyzer, Slint, CodeLLDB…).
 4. `cargo run` (ou F5 dans VS Code).
@@ -67,12 +67,19 @@ clippy et les tests.
 Sur l'ordinateur de la personne : rendre le fichier exécutable (clic droit › Propriétés ›
 Permissions › « Autoriser l'exécution », ou `chmod +x`), puis double-cliquer dessus.
 
-- L'AppImage contient le logiciel seul. L'ordinateur doit avoir `gvfs-backends`,
-  `gvfs-fuse` et `zenity` (présents sur Linux Mint, Ubuntu, Debian avec GNOME/Cinnamon),
-  et pour un iPhone `usbmuxd` et `libimobiledevice-utils`. Pour lancer une AppImage, il
-  faut aussi `libfuse2` (`libfuse2t64` sur Ubuntu 24.04 / Mint 22).
-- Le programme ne dépend que de la glibc (≥ 2.35) : Linux Mint 21, Ubuntu 22.04, Debian 12
-  et plus récents. Affichage et polices viennent de l'ordinateur (rien d'autre à embarquer).
+- **Rien à installer** sur Linux Mint 21, Ubuntu 22.04, Debian 12 et plus récents, avec un
+  bureau Cinnamon, GNOME, MATE ou Xfce.
+- Le lanceur de l'AppImage est autonome (appimagetool actuel) : **pas besoin de
+  `libfuse2`**. Il lui faut seulement `fusermount`, présent partout ; à défaut,
+  `./La_Boite_a_Photos-x86_64.AppImage --appimage-extract-and-run`.
+- Le programme ne demande que la glibc (≥ 2.35). Affichage, polices et OpenGL viennent de
+  l'ordinateur.
+- Ce que l'AppImage ne peut pas emporter, parce que ce sont des services du bureau : gvfs
+  (le téléphone y apparaît comme un dossier) et `usbmuxd` pour un iPhone. Ils sont livrés
+  avec les bureaux cités plus haut. S'ils manquent (bureau KDE, installation minimale),
+  l'accueil le dit, avec la commande à donner à un proche (`src/installation.rs`).
+- Facultatifs : `ffmpegthumbnailer` (ou `totem`, ou `ffmpeg`) pour les images des vidéos ;
+  `wmctrl` pour ramener la fenêtre devant.
 
 ## Aperçu de l'interface
 

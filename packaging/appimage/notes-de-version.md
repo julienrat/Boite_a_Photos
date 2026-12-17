@@ -5,10 +5,17 @@
    (ou `chmod +x La_Boite_a_Photos-x86_64.AppImage`).
 3. Double-cliquez dessus.
 
-Pour Linux Mint 21, Ubuntu 22.04, Debian 12 et plus récents. L'ordinateur doit avoir
-`gvfs-backends`, `gvfs-fuse`, `zenity` et `libfuse2` (`libfuse2t64` sur Ubuntu 24.04 /
-Mint 22) ; pour un iPhone, `usbmuxd` et `libimobiledevice-utils`.
-Conseillés : `ffmpegthumbnailer` (images des vidéos) et `wmctrl`.
+**Rien à installer** sur Linux Mint 21, Ubuntu 22.04, Debian 12 et plus récents, avec un
+bureau Cinnamon, GNOME, MATE ou Xfce : ce dont la Boîte a besoin pour lire le téléphone
+(gvfs, et `usbmuxd` pour un iPhone) est livré avec ces bureaux. L'AppImage n'a pas besoin
+de `libfuse2`.
+
+Sur un autre bureau (KDE par exemple), la Boîte dit elle-même, sur l'accueil, ce qui
+manque, avec la commande d'installation à donner à un proche.
+
+Facultatif : `ffmpegthumbnailer` (ou `totem`, ou `ffmpeg`) pour voir une image des vidéos ;
+sans eux, un dessin la remplace. `wmctrl` ramène la fenêtre devant si une autre s'ouvre
+par-dessus.
 
 Les réglages sont gardés dans `~/.config/boite-a-photos`, les photos copiées dans
-`Images › Photos du téléphone`.
+`Images › Photos du téléphone` (ou à l'endroit choisi dans la Boîte).

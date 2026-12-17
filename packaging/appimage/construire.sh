@@ -11,9 +11,9 @@
 #   3. dans target/outils-appimage/ (téléchargé là une fois, depuis GitHub, après accord).
 #
 # Ce que l'AppImage ne contient pas (fourni par le bureau Linux, voir docs/ARCHITECTURE.md) :
-#   gvfs + gio (lire le téléphone), zenity (choisir un autre endroit), et pour un iPhone
-#   usbmuxd + libimobiledevice. Bibliothèques graphiques (OpenGL, X11/Wayland, polices) :
-#   celles de l'ordinateur.
+#   gvfs + gio (lire le téléphone), et pour un iPhone usbmuxd. La Boîte dit sur l'accueil
+#   s'ils manquent (src/installation.rs). Bibliothèques graphiques (OpenGL, X11/Wayland,
+#   polices) : celles de l'ordinateur. Le lanceur de l'AppImage est statique : pas de libfuse2.
 
 set -euo pipefail
 
