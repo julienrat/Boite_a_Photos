@@ -1,0 +1,52 @@
+// Couleurs et tailles : une seule source de vérité (voir docs/INTERFACE.md).
+// Ne jamais écrire une couleur ou une taille en dur ailleurs.
+
+export global Theme {
+    // --- Couleurs (contraste ≥ 7:1 pour tout texte) ---
+    out property <color> fond: #F3F1EB;            // fond de page : beige très clair, peu éblouissant
+    out property <color> surface: #FFFFFF;         // cartes, boutons ordinaires
+    out property <color> surface-douce: #E9EDF3;   // fond derrière les photos, ronds des dessins
+    out property <color> texte: #1A1A1A;           // 15:1 sur le fond
+    out property <color> texte-doux: #3D4556;      // texte secondaire (8,5:1 sur le fond)
+    out property <color> ligne: #D5DAE2;           // contour des cartes, traits discrets (jamais du texte)
+    out property <color> bord-bouton: #6E7A8F;     // contour des boutons ordinaires (4:1 : on les voit)
+    out property <color> bordure: #1A1A1A;         // contour fort (cadre de sélection)
+    out property <color> ombre: #0F1B3324;
+    out property <color> voile: #0F1B3399;         // derrière une demande de confirmation
+
+    // Les trois couleurs qui ont un sens. Rien d'autre avec elles.
+    out property <color> jaune: #FFD23F;           // action conseillée (texte noir)
+    out property <color> jaune-bord: #B98A00;
+    out property <color> rouge: #B71C1C;           // jeter (texte blanc)
+    out property <color> rouge-bord: #7A1010;
+    out property <color> vert: #1B5E20;            // à l'abri (texte blanc)
+    out property <color> vert-bord: #0E3B12;
+    out property <color> vert-doux: #DDF2E6;       // fond des messages « à l'abri »
+    out property <color> sur-couleur: #FFFFFF;     // texte sur le rouge et le vert
+    out property <color> telephone: #2E3B55;       // pastille « sur le téléphone » (neutre)
+
+    // --- Tailles ---
+    // Bouton « Texte » : 1 ; 1,25 ; 1,5.
+    in-out property <float> zoom: 1.0;
+    // Tailles de départ réduites à la demande du développeur (11/11/2026) ;
+    // le bouton « Texte » agrandit jusqu'à ×1,5 (texte courant de 30 px).
+    out property <length> texte-courant: 20px * zoom;
+    out property <length> texte-bouton: 23px * zoom;
+    out property <length> titre-moyen: 26px * zoom;
+    out property <length> titre: 34px * zoom;
+    // Hauteur **minimale** : un bouton grandit toujours avec son texte.
+    out property <length> hauteur-bouton: 76px;
+    // Les dessins des boutons grandissent avec le texte.
+    out property <length> dessin-bouton: 30px * zoom;
+    out property <length> pastille: 32px;
+    // Rond qui porte un dessin (tuiles de l'accueil) ; l'action principale a le sien plus grand.
+    out property <length> medaillon: 64px;
+    out property <length> grand-medaillon: 80px;
+    out property <length> marge: 28px;
+    out property <length> espacement: 18px;
+    out property <length> arrondi: 16px;
+    // Largeur maximale du contenu : sur un grand écran, la page reste centrée et lisible.
+    out property <length> largeur-max: 1180px;
+    // Relief des boutons (le « socle » sous le bouton).
+    out property <length> relief: 4px;
+}

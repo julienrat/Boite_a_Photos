@@ -1,0 +1,5 @@
+#!/bin/sh
+# Point d'entrée de l'AppImage : lance La Boîte à Photos.
+# Les réglages restent dans ~/.config/boite-a-photos, les photos dans Images (comme sans AppImage).
+ICI="$(dirname "$(readlink -f "$0")")"
+exec "$ICI/usr/bin/boite-a-photos" "$@"

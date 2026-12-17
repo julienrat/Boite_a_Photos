@@ -1,0 +1,515 @@
+// Briques de l'interface. Chaque bouton = un dessin + des mots ; un seul clic.
+
+import { Theme } from "theme.slint";
+
+// Rôle d'un bouton : il fixe sa couleur (docs/INTERFACE.md, règle 3).
+export enum Genre {
+    neutre,     // blanc
+    conseille,  // jaune : l'action conseillée
+    jeter,      // rouge : seulement pour jeter
+    abri,       // vert : seulement pour « à l'abri »
+}
+
+// Dessins au trait (grille 24 × 24), repris de la maquette.
+// Trait épais et bouts arrondis : un trait fin disparaît pour une vue fatiguée.
+export component Dessin inherits Path {
+    in property <string> forme;
+    in property <color> couleur: Theme.texte;
+    width: Theme.dessin-bouton;
+    height: Theme.dessin-bouton;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    fill: transparent;
+    stroke: couleur;
+    stroke-width: self.width / 9;
+    stroke-line-cap: round;
+    commands:
+        forme == "maison" ? "M3 11.5 L12 4 L21 11.5 M5.5 10 V19.5 H18.5 V10 M10 19.5 V14.5 H14 V19.5" :
+        forme == "retour" ? "M15 5 L8 12 L15 19" :
+        forme == "suivant" ? "M9 5 L16 12 L9 19" :
+        forme == "dessous" ? "M5 9 L12 16 L19 9" :
+        forme == "oeil" ? "M2 12 C5 6 8.5 5 12 5 C15.5 5 19 6 22 12 C19 18 15.5 19 12 19 C8.5 19 5 18 2 12 Z M15 12 A3 3 0 1 1 9 12 A3 3 0 1 1 15 12 Z" :
+        forme == "copier" ? "M12 3 V14 M7 9.5 L12 14.5 L17 9.5 M4 16.5 V20 H20 V16.5" :
+        forme == "dossier" ? "M3 6.5 C3 5.7 3.7 5 4.5 5 H9 L11 7.5 H19.5 C20.3 7.5 21 8.2 21 9 V18.5 C21 19.3 20.3 20 19.5 20 H4.5 C3.7 20 3 19.3 3 18.5 Z" :
+        forme == "poubelle" ? "M4 7 H20 M9.5 7 V4.5 H14.5 V7 M6 7 L7 20 H17 L18 7 M10 11 V16.5 M14 11 V16.5" :
+        forme == "coche" ? "M5 12.5 L9.5 17 L19 7.5" :
+        forme == "remettre" ? "M9 14 L4 9 L9 4 M4 9 H14.5 A5.5 5.5 0 0 1 14.5 20 H11" :
+        forme == "loupe" ? "M15 10 A5 5 0 1 1 5 10 A5 5 0 1 1 15 10 Z M13.6 13.6 L20 20" :
+        forme == "croix" ? "M6 6 L18 18 M18 6 L6 18" :
+        forme == "telephone" ? "M9.2 2.5 H14.8 C16 2.5 17 3.5 17 4.7 V19.3 C17 20.5 16 21.5 14.8 21.5 H9.2 C8 21.5 7 20.5 7 19.3 V4.7 C7 3.5 8 2.5 9.2 2.5 Z M11 18.5 H13" :
+        forme == "ordinateur" ? "M4.5 4 H19.5 C20.3 4 21 4.7 21 5.5 V14.5 C21 15.3 20.3 16 19.5 16 H4.5 C3.7 16 3 15.3 3 14.5 V5.5 C3 4.7 3.7 4 4.5 4 Z M8 20 H16 M12 16 V20" :
+        forme == "lecture" ? "M8 5.5 V18.5 L18.5 12 Z" :
+        forme == "pause" ? "M8.5 5.5 V18.5 M15.5 5.5 V18.5" :
+        forme == "image" ? "M5 5 H19 C20.1 5 21 5.9 21 7 V17 C21 18.1 20.1 19 19 19 H5 C3.9 19 3 18.1 3 17 V7 C3 5.9 3.9 5 5 5 Z M10.8 10 A1.8 1.8 0 1 1 7.2 10 A1.8 1.8 0 1 1 10.8 10 Z M21 16 L16 11 L8 19" :
+        forme == "attention" ? "M12 3 L22 20 H2 Z M12 9.5 V14 M12 17 V17.2" :
+        "";
+}
+
+// Gros bouton : un dessin + des mots, jamais l'un sans l'autre.
+// Aspect : contour coloré et « socle » dessous (le bouton s'enfonce quand on clique).
+// Il grandit toujours avec son texte (texte agrandi, fenêtre étroite) : rien ne déborde.
+export component GrosBouton inherits Rectangle {
+    in property <string> texte;
+    in property <string> dessin;
+    in property <Genre> genre: Genre.neutre;
+    in property <bool> actif: true;
+    // Pour un bouton seul au milieu de l'écran.
+    in property <bool> centre: false;
+    // Texte court gardé sur une ligne (le bouton s'élargit au lieu de couper les mots).
+    in property <bool> une-ligne: false;
+    callback clique();
+
+    property <color> couleur: genre == Genre.conseille ? Theme.jaune
+        : genre == Genre.jeter ? Theme.rouge
+        : genre == Genre.abri ? Theme.vert
+        : Theme.surface;
+    property <color> bord: genre == Genre.conseille ? Theme.jaune-bord
+        : genre == Genre.jeter ? Theme.rouge-bord
+        : genre == Genre.abri ? Theme.vert-bord
+        : Theme.bord-bouton;
+    property <color> couleur-texte: (genre == Genre.jeter || genre == Genre.abri) ? Theme.sur-couleur : Theme.texte;
+    property <bool> enfonce: zone.pressed && actif;
+
+    // Au moins la hauteur d'un bouton, et toujours au moins celle de son contenu.
+    min-height: max(Theme.hauteur-bouton, contenu.min-height);
+    // Par défaut, un bouton garde la largeur de son contenu (il ne s'étire pas).
+    horizontal-stretch: 0;
+    border-radius: 14px;
+    border-width: 2px;
+    border-color: bord;
+    background: enfonce ? couleur.darker(0.12) : zone.has-hover && actif ? couleur.darker(0.04) : couleur;
+    drop-shadow-color: bord;
+    drop-shadow-blur: 0px;
+    drop-shadow-offset-y: enfonce ? 1px : Theme.relief;
+    // Désactivé (travail en cours) : visiblement pâli ; le message dit pourquoi.
+    opacity: actif ? 1 : 0.45;
+
+    accessible-role: button;
+    accessible-label: texte;
+    accessible-enabled: actif;
+    accessible-action-default => { if (actif) { clique(); } }
+
+    contenu := HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 24px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 14px;
+        alignment: centre ? center : start;
+
+        VerticalLayout {
+            alignment: center;
+            Dessin { forme: dessin; couleur: couleur-texte; }
+        }
+        Text {
+            text: texte;
+            font-size: Theme.texte-bouton;
+            font-weight: 700;
+            color: couleur-texte;
+            vertical-alignment: center;
+            wrap: une-ligne ? no-wrap : word-wrap;
+            horizontal-stretch: centre ? 0 : 1;
+        }
+    }
+
+    zone := TouchArea {
+        enabled: actif;
+        mouse-cursor: actif ? pointer : default;
+        // Un simple clic suffit. Jamais de double-clic, de glisser ou de clic droit.
+        clicked => { root.clique(); }
+    }
+}
+
+// Petit bouton de la barre du haut (« Texte ») : dessin au-dessus, mot en dessous.
+export component BoutonOutil inherits Rectangle {
+    in property <string> texte;
+    in property <string> dessin;
+    // Remplace le dessin par des lettres (bouton « Texte »).
+    in property <string> lettres;
+    callback clique();
+
+    min-height: max(Theme.hauteur-bouton - 8px, contenu.min-height);
+    min-width: max(110px, contenu.min-width);
+    border-radius: 14px;
+    border-width: 2px;
+    border-color: Theme.bord-bouton;
+    background: zone.pressed ? Theme.surface-douce : zone.has-hover ? Theme.surface-douce.brighter(0.03) : Theme.surface;
+    drop-shadow-color: Theme.bord-bouton;
+    drop-shadow-blur: 0px;
+    drop-shadow-offset-y: zone.pressed ? 1px : Theme.relief - 1px;
+    accessible-role: button;
+    accessible-label: texte;
+    accessible-action-default => { clique(); }
+
+    contenu := VerticalLayout {
+        padding: 6px;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 0px;
+        alignment: center;
+        Rectangle {
+            height: 28px;
+            Dessin { forme: dessin; width: 28px; height: 28px; visible: lettres == ""; }
+            Text {
+                text: lettres;
+                font-size: 24px;
+                font-weight: 800;
+                color: Theme.texte;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                visible: lettres != "";
+            }
+        }
+        Text {
+            text: texte;
+            font-size: Theme.texte-courant;
+            font-weight: 700;
+            color: Theme.texte;
+            horizontal-alignment: center;
+        }
+    }
+
+    zone := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clique(); }
+    }
+}
+
+// Pastille de présence : carré arrondi à fond plein, dessin blanc plein.
+// - Ordinateur : fond vert (« à l'abri »), un écran sur son pied.
+// - Téléphone : fond bleu nuit (couleur neutre, sans autre sens), un téléphone.
+// Liseré blanc et légère ombre : la pastille se détache sur n'importe quelle photo.
+export component Presence inherits Rectangle {
+    in property <bool> ordinateur;
+    property <color> fond: ordinateur ? Theme.vert : Theme.telephone;
+    width: Theme.pastille;
+    height: self.width;
+    border-radius: self.width * 0.28;
+    background: fond;
+    border-width: 2px;
+    border-color: Theme.surface;
+    drop-shadow-blur: 3px;
+    drop-shadow-offset-y: 1px;
+    drop-shadow-color: Theme.ombre;
+
+    // Le dessin, en blanc plein (grille 24 × 24).
+    Path {
+        width: parent.width * 0.7;
+        height: self.width;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: Theme.sur-couleur;
+        stroke-width: 0;
+        commands: ordinateur
+            // Écran (coins arrondis), pied, socle.
+            ? "M5 3.5 H19 Q21.5 3.5 21.5 6 V14 Q21.5 16.5 19 16.5 H5 Q2.5 16.5 2.5 14 V6 Q2.5 3.5 5 3.5 Z M10 16.5 H14 L14.8 19.5 H9.2 Z M6.5 19.5 H17.5 V21.5 H6.5 Z"
+            // Corps du téléphone.
+            : "M8.5 1.5 H15.5 Q18.5 1.5 18.5 4.5 V19.5 Q18.5 22.5 15.5 22.5 H8.5 Q5.5 22.5 5.5 19.5 V4.5 Q5.5 1.5 8.5 1.5 Z";
+    }
+    // L'écran (et le bouton du téléphone) dans la couleur du fond : le dessin a du relief.
+    Path {
+        width: parent.width * 0.7;
+        height: self.width;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: fond;
+        stroke-width: 0;
+        commands: ordinateur
+            ? "M5 6 H19 V14 H5 Z"
+            : "M7.8 4.2 H16.2 V17.6 H7.8 Z M13 20 A1 1 0 1 1 11 20 A1 1 0 1 1 13 20 Z";
+    }
+}
+
+// Les icônes de présence d'une photo, côte à côte : ordinateur, téléphone, ou les deux.
+export component Presences inherits HorizontalLayout {
+    in property <bool> sur-ordinateur;
+    in property <bool> sur-telephone;
+    in property <length> taille: Theme.pastille;
+    out property <length> largeur: (sur-ordinateur ? taille : 0) + (sur-telephone ? taille : 0)
+        + (sur-ordinateur && sur-telephone ? self.spacing : 0);
+    spacing: 4px;
+    if sur-ordinateur: Presence { ordinateur: true; width: taille; }
+    if sur-telephone: Presence { ordinateur: false; width: taille; }
+}
+
+// Une icône de présence et sa signification, en toutes lettres.
+export component LegendePresence inherits HorizontalLayout {
+    in property <bool> ordinateur;
+    spacing: 12px;
+    VerticalLayout {
+        alignment: center;
+        Presence { ordinateur: root.ordinateur; width: 30px; }
+    }
+    Text {
+        text: ordinateur ? "Sur l'ordinateur (à l'abri)" : "Sur le téléphone";
+        font-size: Theme.texte-courant;
+        color: Theme.texte;
+        vertical-alignment: center;
+    }
+}
+
+// Message encadré (information, ou « à l'abri » en vert doux).
+export component Encadre inherits Rectangle {
+    in property <string> texte;
+    in property <string> dessin;
+    in property <bool> rassurant: false;
+    background: rassurant ? Theme.vert-doux : Theme.surface;
+    border-radius: 12px;
+    border-width: 2px;
+    border-color: rassurant ? Theme.vert : Theme.ligne;
+    HorizontalLayout {
+        padding: 14px;
+        padding-left: 18px;
+        padding-right: 18px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            Dessin {
+                forme: dessin;
+                width: 30px;
+                height: 30px;
+                couleur: rassurant ? Theme.vert : Theme.texte;
+            }
+        }
+        Text {
+            text: texte;
+            font-size: Theme.texte-courant;
+            font-weight: 700;
+            color: Theme.texte;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+}
+
+// Une photo présentée comme un tirage à bord blanc, avec ses icônes de présence.
+export component Tirage inherits Rectangle {
+    in property <image> photo;
+    in property <bool> a-l-abri;
+    in property <bool> sur-telephone;
+    in property <bool> cliquable: true;
+    in property <bool> avec-pastille: true;
+    // Une vidéo : bandeau « Vidéo » en bas à gauche.
+    in property <bool> video: false;
+    in property <string> description;
+    callback clique();
+
+    background: Theme.surface;
+    border-radius: 4px;
+    drop-shadow-blur: zone.has-hover && cliquable ? 16px : 8px;
+    drop-shadow-offset-y: 3px;
+    drop-shadow-color: Theme.ombre;
+    accessible-role: button;
+    accessible-enabled: cliquable;
+    accessible-label: description;
+    accessible-action-default => { if (cliquable) { clique(); } }
+
+    Rectangle {
+        x: 8px;
+        y: 8px;
+        width: parent.width - 16px;
+        height: parent.height - 16px;
+        background: Theme.surface-douce;
+        clip: true;
+        Image {
+            source: root.photo;
+            width: 100%;
+            height: 100%;
+            image-fit: cover;
+        }
+        // Pas encore d'image (lecture en cours, ou photo restée sur le téléphone).
+        if root.photo.width == 0: Dessin {
+            forme: root.video ? "lecture" : root.a-l-abri ? "image" : "telephone";
+            couleur: Theme.texte-doux;
+            width: min(parent.width, parent.height) * 0.35;
+            height: self.width;
+        }
+    }
+    // Une vidéo se reconnaît à son bandeau : un dessin et un mot (jamais la couleur seule).
+    if root.video: Rectangle {
+        x: 14px;
+        y: parent.height - self.height - 14px;
+        width: bandeau.preferred-width;
+        height: bandeau.preferred-height;
+        border-radius: 8px;
+        background: Theme.texte;
+        bandeau := HorizontalLayout {
+            padding: 4px;
+            padding-left: 6px;
+            padding-right: 10px;
+            spacing: 4px;
+            Dessin { forme: "lecture"; couleur: Theme.surface; width: 22px; height: 22px; }
+            Text {
+                text: "Vidéo";
+                font-size: Theme.texte-courant;
+                font-weight: 700;
+                color: Theme.surface;
+                vertical-alignment: center;
+            }
+        }
+    }
+    if avec-pastille: presences := Presences {
+        sur-ordinateur: root.a-l-abri;
+        sur-telephone: root.sur-telephone;
+        width: self.largeur;
+        height: Theme.pastille;
+        x: parent.width - self.largeur + 8px;
+        y: -8px;
+    }
+    zone := TouchArea {
+        enabled: cliquable;
+        mouse-cursor: cliquable ? pointer : default;
+        clicked => { root.clique(); }
+    }
+}
+
+// Rond coloré avec un dessin dedans (accueil, écran « C'est fait ! »).
+export component Medaillon inherits Rectangle {
+    in property <string> dessin;
+    in property <color> fond: Theme.surface-douce;
+    in property <color> couleur: Theme.texte;
+    width: Theme.medaillon;
+    height: self.width;
+    border-radius: self.width / 2;
+    background: fond;
+    Dessin {
+        forme: dessin;
+        couleur: root.couleur;
+        width: root.width * 0.55;
+        height: root.width * 0.55;
+    }
+}
+
+// Petite animation « je regarde le téléphone » : une loupe tourne doucement autour
+// d'un téléphone (un tour en 2,4 s). Elle n'existe que pendant l'attente.
+export component AnimationRecherche inherits Rectangle {
+    in property <color> fond: Theme.surface-douce;
+    width: Theme.medaillon;
+    height: self.width;
+    border-radius: self.width / 2;
+    background: fond;
+    accessible-role: text;
+    accessible-label: "Je regarde le téléphone…";
+    property <float> tour: Math.mod(animation-tick() / 1ms, 2400) / 2400;
+    Dessin {
+        forme: "telephone";
+        couleur: Theme.texte-doux;
+        width: root.width * 0.5;
+        height: self.width;
+    }
+    Dessin {
+        forme: "loupe";
+        couleur: Theme.texte;
+        width: root.width * 0.5;
+        height: self.width;
+        x: (root.width - self.width) / 2 + Math.cos(tour * 360deg) * root.width * 0.17;
+        y: (root.height - self.height) / 2 + Math.sin(tour * 360deg) * root.width * 0.13;
+    }
+}
+
+// Grande tuile de l'accueil : dessin dans un rond + titre + phrase d'explication.
+// Cliquable : carte blanche avec contour et socle, et une flèche « › » à droite.
+// Information seulement (non cliquable) : fond gris doux, sans socle ni flèche.
+export component Tuile inherits Rectangle {
+    in property <string> titre;
+    in property <string> explication;
+    in property <string> dessin;
+    in property <Genre> genre: Genre.neutre;
+    // Taille du rond qui porte le dessin (plus grand pour l'action principale).
+    in property <length> taille-dessin: Theme.medaillon;
+    // Une tuile non cliquable donne seulement une information (« Tout est à l'abri »).
+    in property <bool> cliquable: true;
+    in property <bool> rassurante: false;
+    // Attente (lecture du téléphone) : l'animation remplace le dessin.
+    in property <bool> en-attente: false;
+    callback clique();
+
+    property <bool> jaune: genre == Genre.conseille && cliquable;
+    property <color> couleur: rassurante ? Theme.vert-doux
+        : !cliquable ? Theme.surface-douce
+        : jaune ? Theme.jaune
+        : Theme.surface;
+    property <color> bord: rassurante ? Theme.vert
+        : jaune ? Theme.jaune-bord
+        : cliquable ? Theme.bord-bouton
+        : Theme.ligne;
+    property <bool> enfonce: zone.pressed && cliquable;
+
+    // Au moins la hauteur d'un bouton, et toujours au moins celle de son contenu.
+    min-height: max(Theme.hauteur-bouton, contenu.min-height);
+    border-radius: Theme.arrondi;
+    border-width: 2px;
+    border-color: bord;
+    background: enfonce ? couleur.darker(0.10) : zone.has-hover && cliquable ? couleur.darker(0.03) : couleur;
+    drop-shadow-color: cliquable ? bord : transparent;
+    drop-shadow-blur: 0px;
+    drop-shadow-offset-y: enfonce ? 1px : Theme.relief;
+    accessible-role: button;
+    accessible-enabled: cliquable;
+    accessible-label: titre;
+    accessible-description: explication;
+    accessible-action-default => { if (cliquable) { clique(); } }
+
+    contenu := HorizontalLayout {
+        padding: 18px;
+        padding-left: 20px;
+        padding-right: 22px;
+        spacing: 22px;
+        VerticalLayout {
+            alignment: center;
+            if en-attente: AnimationRecherche { fond: Theme.surface; width: taille-dessin; }
+            if !en-attente: Medaillon {
+                dessin: root.dessin;
+                width: taille-dessin;
+                fond: rassurante ? Theme.vert : jaune ? #FFFFFFB0 : Theme.surface-douce;
+                couleur: rassurante ? Theme.sur-couleur : Theme.texte;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            horizontal-stretch: 1;
+            Text {
+                text: titre;
+                font-size: Theme.texte-bouton;
+                font-weight: 700;
+                color: Theme.texte;
+                wrap: word-wrap;
+            }
+            Text {
+                text: explication;
+                font-size: Theme.texte-courant;
+                color: jaune ? Theme.texte : Theme.texte-doux;
+                wrap: word-wrap;
+            }
+        }
+        @children
+        // La flèche dit « on peut toucher ici ».
+        if cliquable: VerticalLayout {
+            alignment: center;
+            Dessin { forme: "suivant"; width: 32px; height: 32px; couleur: Theme.texte-doux; }
+        }
+    }
+
+    zone := TouchArea {
+        enabled: cliquable;
+        mouse-cursor: cliquable ? pointer : default;
+        clicked => { root.clique(); }
+    }
+}
+
+// Titre d'une partie d'écran.
+export component Question inherits Text {
+    font-size: Theme.titre-moyen;
+    font-weight: 700;
+    color: Theme.texte;
+    wrap: word-wrap;
+}
+
+// Texte courant, sur plusieurs lignes si besoin.
+export component Phrase inherits Text {
+    font-size: Theme.texte-courant;
+    color: Theme.texte;
+    wrap: word-wrap;
+}

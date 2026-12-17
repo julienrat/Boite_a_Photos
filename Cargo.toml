@@ -1,0 +1,40 @@
+[package]
+name = "boite-a-photos"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "La Boîte à Photos : copier, regarder et ranger les photos du téléphone, très simplement."
+publish = false
+
+[dependencies]
+# Interface graphique (fichiers .slint dans ui/)
+slint = "1.8"
+# Lire les photos (JPEG, PNG) pour les vignettes ; déjà utilisée par Slint.
+image = { version = "0.25.6", default-features = false, features = ["jpeg", "png"] }
+
+[build-dependencies]
+slint-build = "1.8"
+
+[lints.rust]
+# « deny » et non « forbid » : le code généré par Slint (ui/) contient un
+# `allow(unsafe_code)` interne, que « forbid » refuserait. La bibliothèque
+# (src/lib.rs), qui porte toute la logique, garde `#![forbid(unsafe_code)]`.
+unsafe_code = "deny"
+
+[lints.clippy]
+# Pas de plantage silencieux devant l'utilisateur : on gère les erreurs.
+unwrap_used = "warn"
+expect_used = "warn"
+
+# Les bibliothèques (décodage des photos) sont optimisées même en développement :
+# sinon l'affichage des vignettes est très lent avec `cargo run`.
+[profile.dev.package."*"]
+opt-level = 2
+
+# Notre code aussi, un peu : l'interface générée par Slint est très lente sans optimisation.
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+lto = "thin"
+strip = true

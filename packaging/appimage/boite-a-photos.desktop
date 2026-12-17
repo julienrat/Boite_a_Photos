@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=La Boîte à Photos
+GenericName=Photos du téléphone
+Comment=Copier, regarder et ranger les photos du téléphone, très simplement
+Exec=boite-a-photos
+Icon=boite-a-photos
+Terminal=false
+Categories=Graphics;Photography;
+Keywords=photos;téléphone;iPhone;Android;copier;
+StartupWMClass=boite-a-photos

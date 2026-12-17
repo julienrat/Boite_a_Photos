@@ -1,0 +1,29 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "lldb",
+      "request": "launch",
+      "name": "Lancer la Boîte à Photos (debug)",
+      "cargo": {
+        "args": ["build", "--bin=boite-a-photos", "--package=boite-a-photos"],
+        "filter": { "name": "boite-a-photos", "kind": "bin" }
+      },
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "env": { "RUST_BACKTRACE": "1" }
+    },
+    {
+      "type": "lldb",
+      "request": "launch",
+      "name": "Déboguer les tests",
+      "cargo": {
+        "args": ["test", "--no-run", "--lib", "--package=boite-a-photos"],
+        "filter": { "name": "boite_a_photos", "kind": "lib" }
+      },
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "env": { "RUST_BACKTRACE": "1" }
+    }
+  ]
+}

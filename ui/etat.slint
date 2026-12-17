@@ -1,0 +1,188 @@
+// État de l'application, partagé entre les écrans et Rust (src/main.rs).
+// Rust remplit les données ; les écrans les affichent et appellent les actions.
+// Le téléphone est détecté tout seul (Rust le surveille toutes les 2 secondes).
+
+export enum Ecran {
+    accueil,
+    // Choisir les photos du téléphone à copier.
+    choix,
+    // Revoir les photos choisies avant de les enlever du téléphone.
+    verification,
+    copie,
+    mes-photos,
+    visionneuse,
+    // Les photos mises de côté (30 jours) : on peut les remettre.
+    poubelle,
+}
+
+export enum EtatTelephone {
+    // On ne sait pas encore (au démarrage, ou après « J'ai branché le téléphone »).
+    recherche,
+    branche,
+    absent,
+}
+
+// Quel téléphone la personne a (les consignes de branchement ne sont pas les mêmes).
+export enum SorteDeTelephone {
+    android,
+    iphone,
+}
+
+export enum EtatCopie {
+    en-cours,
+    terminee,
+    probleme,
+}
+
+// Une photo de « Mes photos ».
+export struct PhotoAffichee {
+    vignette: image,
+    // Sur l'ordinateur (icône ordinateur, verte : à l'abri).
+    a-l-abri: bool,
+    // Sur le téléphone branché (icône téléphone).
+    sur-telephone: bool,
+    // Seulement sur le téléphone : la personne veut la copier.
+    choisie: bool,
+    // « Novembre 2026 »
+    mois: string,
+    // C'est une vidéo (bandeau « Vidéo » sur la vignette, bouton « Regarder la vidéo »).
+    video: bool,
+}
+
+// Une ligne de grille : un titre de mois (titre non vide), ou des photos côte à côte
+// (`debut .. debut + nombre`, dans `photos` pour « Mes photos », dans `a-choisir` pour le choix).
+// Rust découpe les lignes : la ListView ne crée que celles qui sont à l'écran.
+export struct LigneDeGrille {
+    titre: string,
+    resume: string,
+    // Mois replié par la personne (ses photos sont cachées).
+    replie: bool,
+    debut: int,
+    nombre: int,
+}
+
+// Une photo de la poubelle.
+export struct PhotoDeLaPoubelle {
+    vignette: image,
+    // Jours avant qu'elle disparaisse pour de bon.
+    jours: int,
+    // « Novembre 2026 »
+    mois: string,
+}
+
+export global Appli {
+    in-out property <Ecran> ecran: Ecran.accueil;
+
+    // --- Téléphone ---
+    in property <EtatTelephone> telephone: EtatTelephone.recherche;
+    in property <int> photos-sur-telephone;
+    // Le téléphone vient d'être vu : on lit la liste de ses photos (quelques secondes).
+    in property <bool> lecture-en-cours;
+    in property <int> nouvelles-photos;
+    // Quelques photos pas encore copiées (indices dans `photos`), pour l'accueil.
+    in property <[int]> apercu-nouvelles;
+    // Les photos du téléphone montrées dans le choix (indices dans `photos`) : toutes,
+    // sauf les doubles (à moins que la personne ait demandé à les voir).
+    in property <[int]> a-choisir;
+    // Photos du téléphone en double (même contenu qu'une autre) : montrées une seule fois.
+    in property <int> photos-en-double;
+    // La personne a demandé à voir aussi les doubles.
+    in property <bool> montrer-doubles;
+    in property <int> nombre-choisies;
+    // Parmi les photos choisies, celles qui ne sont pas encore sur l'ordinateur.
+    in property <int> choisies-a-copier;
+    // Les photos choisies au moment de « Enlever du téléphone » (indices dans `photos`) :
+    // elles restent affichées pendant la vérification, même si on en garde certaines.
+    in property <[int]> a-verifier;
+    // Phrase à montrer quand le téléphone n'est pas trouvé.
+    in property <string> message-telephone;
+    // Téléphone Android ou iPhone : choisi sur l'accueil, gardé d'une fois sur l'autre.
+    in-out property <SorteDeTelephone> sorte-de-telephone: SorteDeTelephone.android;
+
+    // --- Mes photos (les plus récentes d'abord) ---
+    in property <[PhotoAffichee]> photos;
+    in property <[LigneDeGrille]> lignes-photos;
+    in property <[LigneDeGrille]> lignes-choix;
+
+    // --- Copie ---
+    in property <EtatCopie> etat-copie;
+    // L'écran de travail sert aussi à enlever des photos du téléphone.
+    in property <bool> travail-enlevement;
+    in property <int> copie-faites;
+    in property <int> copie-total;
+    // Des vidéos sont copiées : c'est plus long, l'écran le dit.
+    in property <bool> copie-avec-videos;
+    in property <string> copie-message;
+    // « Images › Photos du téléphone › 2026 › 11 - Novembre », vide si rien n'a été copié.
+    in property <string> copie-chemin;
+    // Les photos qui viennent d'être copiées et qui sont encore sur le téléphone : on
+    // propose de les enlever pour faire de la place (0 : rien à proposer).
+    in property <int> place-a-faire;
+
+    // --- Poubelle (les plus récemment jetées d'abord) ---
+    in property <[PhotoDeLaPoubelle]> poubelle;
+    in-out property <string> message-poubelle;
+
+    // --- Où ranger les photos ---
+    // « Images › Photos du téléphone »
+    in property <string> destination;
+    // Par exemple : le choix de l'endroit n'a pas pu s'ouvrir.
+    in property <string> message-destination;
+
+    // --- Visionneuse ---
+    // Copie ou enlèvement d'une photo en cours : boutons désactivés.
+    in property <bool> action-en-cours;
+    // Ce qui vient de se passer (« C'est fait… », ou un problème).
+    in-out property <string> message-visionneuse;
+    in property <int> index-photo;
+    in property <image> grande-photo;
+    in-out property <bool> diaporama;
+
+    // --- Actions (faites par Rust) ---
+    // Copie les photos choisies.
+    callback copier();
+    callback basculer-choix(int);
+    // Replie ou déplie un mois du choix (par son titre).
+    callback basculer-mois(string);
+    // Enlève du téléphone les photos choisies ; `copier-d-abord` : celles qui ne sont
+    // pas sur l'ordinateur y sont d'abord rangées (sinon : dans la poubelle, 30 jours).
+    callback enlever-choisies(bool);
+    // Prépare `a-verifier` à partir des photos choisies.
+    callback preparer-verification();
+    // Après une copie : choisit exactement les photos qui viennent d'être copiées, prépare
+    // `a-verifier`, et ouvre « Vérifier avant d'enlever ».
+    callback faire-de-la-place();
+    // La personne a changé la taille du texte : on la garde pour la prochaine fois.
+    callback garder-taille-du-texte(float);
+    // La personne a dit quel téléphone elle a : on le garde pour la prochaine fois.
+    callback garder-sorte-de-telephone(SorteDeTelephone);
+    callback tout-choisir(bool);
+    // Montrer ou cacher les photos en double dans le choix.
+    callback basculer-doubles();
+    callback voir-photo(int);
+    // Ouvre la vidéo `index` avec le lecteur de vidéos de l'ordinateur.
+    callback regarder-video(int);
+    // Visionneuse : copier une seule photo, ou l'enlever du téléphone (après confirmation).
+    callback copier-photo(int);
+    callback enlever-photo(int, bool);
+    // Remet la photo `index` de la poubelle : elle est rangée à l'abri sur l'ordinateur.
+    callback remettre(int);
+
+    // Ouvre le choix d'un autre endroit où ranger les photos.
+    callback choisir-destination();
+    // La largeur de la fenêtre a changé : Rust redécoupe les lignes des grilles.
+    callback colonnes-changees(int);
+    // Une case de grille vient d'apparaître à l'écran sans sa vignette : Rust la charge
+    // (les dernières demandées d'abord, donc celles qu'on regarde).
+    callback vignette-demandee(int);
+}
+
+// Les mots qui changent avec le nombre.
+export global Mots {
+    public pure function photos(n: int) -> string {
+        n <= 0 ? "aucune photo" : n == 1 ? "1 photo" : "\{n} photos"
+    }
+    public pure function choisies(n: int) -> string {
+        n <= 0 ? "Aucune photo choisie" : n == 1 ? "1 photo choisie" : "\{n} photos choisies"
+    }
+}

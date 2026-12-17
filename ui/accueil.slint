@@ -1,0 +1,614 @@
+// Écran d'accueil : « Que voulez-vous faire ? »
+// État du téléphone (ou comment le brancher, Android et iPhone), puis le gros bouton jaune
+// « Copier », puis « Regarder » et « La poubelle ».
+
+import { Theme } from "theme.slint";
+import { Appli, Ecran, EtatTelephone, Mots, SorteDeTelephone } from "etat.slint";
+import { AnimationRecherche, Dessin, Encadre, Genre, GrosBouton, Medaillon, Phrase, Question, Tirage, Tuile } from "composants.slint";
+
+// ---------------------------------------------------------------------------------------
+// Les dessins du téléphone : ce que la personne va voir sur SON écran, et où toucher.
+// Ce sont des images (pas des boutons) : leurs couleurs imitent l'écran d'un téléphone et
+// restent fixes ; seul l'endroit à toucher est entouré de jaune (action conseillée).
+// ---------------------------------------------------------------------------------------
+
+// Un bouton tel qu'il apparaît sur l'écran du téléphone. `a-toucher` : entouré de jaune.
+component BoutonDuTelephone inherits Rectangle {
+    in property <string> mot;
+    in property <bool> a-toucher: false;
+    border-radius: 12px;
+    border-width: a-toucher ? 3px : 0px;
+    border-color: Theme.jaune-bord;
+    background: a-toucher ? Theme.jaune : transparent;
+    HorizontalLayout {
+        padding: 4px;
+        padding-left: 7px;
+        padding-right: 7px;
+        Text {
+            text: mot;
+            font-size: 11px;
+            font-weight: a-toucher ? 800 : 600;
+            color: a-toucher ? #1B2233 : #2F55C4;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+// Texte d'un message affiché sur l'écran du téléphone.
+component TexteDuTelephone inherits Text {
+    in property <bool> titre: false;
+    font-size: titre ? 12px : 10px;
+    font-weight: titre ? 700 : 400;
+    color: titre ? #1B2233 : #4A5468;
+    wrap: word-wrap;
+}
+
+// Le téléphone lui-même, avec un numéro d'étape dans un rond en haut à gauche.
+component Telephone inherits Rectangle {
+    in property <int> etape;
+    width: 168px;
+    height: 230px;
+    border-radius: 20px;
+    background: #1C2233;
+    Rectangle {
+        x: 8px;
+        y: 8px;
+        width: parent.width - 16px;
+        height: parent.height - 16px;
+        border-radius: 18px;
+        background: @linear-gradient(170deg, #CFD9EE 0%, #93A7CF 100%);
+        clip: true;
+        @children
+    }
+    // Le numéro de l'étape : il renvoie à la consigne écrite à côté.
+    Rectangle {
+        x: -10px;
+        y: -10px;
+        width: 36px;
+        height: 36px;
+        border-radius: 18px;
+        background: Theme.texte;
+        border-width: 3px;
+        border-color: Theme.surface;
+        Text {
+            text: etape;
+            font-size: 19px;
+            font-weight: 800;
+            color: Theme.surface;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Une fenêtre de message en bas de l'écran du téléphone (question + deux boutons).
+component MessageDuTelephone inherits Rectangle {
+    in property <string> question;
+    in property <string> detail;
+    in property <string> refus;
+    in property <string> accord;
+    // iPhone : les deux boutons sont l'un sous l'autre, l'accord en premier.
+    in property <bool> empiles: false;
+    height: contenu.preferred-height;
+    border-radius: 12px;
+    background: #FFFFFF;
+    contenu := VerticalLayout {
+        padding: 9px;
+        spacing: 6px;
+        TexteDuTelephone { text: question; titre: true; }
+        if detail != "": TexteDuTelephone { text: detail; }
+        if !empiles: HorizontalLayout {
+            alignment: end;
+            spacing: 6px;
+            BoutonDuTelephone { mot: refus; }
+            BoutonDuTelephone { mot: accord; a-toucher: true; }
+        }
+        if empiles: VerticalLayout {
+            spacing: 4px;
+            BoutonDuTelephone { mot: accord; a-toucher: true; }
+            BoutonDuTelephone { mot: refus; }
+        }
+    }
+}
+
+// Android, étape 3 : le volet du haut, tiré vers le bas ; on touche la ligne « … via USB ».
+// (Essai du 17/12/2026 : la fenêtre « Autoriser l'accès aux données ? » n'apparaît pas sur
+// tous les téléphones ; ce chemin-là marche partout. La fenêtre vient en dernier.)
+component TelephoneAndroidVolet inherits Telephone {
+    etape: 3;
+    // Une flèche vers le bas, en haut de l'écran : « faites glisser vers le bas ».
+    Dessin {
+        forme: "dessous";
+        couleur: #1C2233;
+        width: 30px;
+        height: 30px;
+        x: (parent.width - self.width) / 2;
+        y: 10px;
+    }
+    // La ligne à toucher, entourée de jaune.
+    Rectangle {
+        x: 7px;
+        y: 48px;
+        width: parent.width - 14px;
+        height: ligne-usb.preferred-height;
+        border-radius: 12px;
+        border-width: 3px;
+        border-color: Theme.jaune-bord;
+        background: Theme.jaune;
+        ligne-usb := VerticalLayout {
+            padding: 9px;
+            spacing: 3px;
+            TexteDuTelephone { text: "Système Android"; }
+            TexteDuTelephone { text: "Recharge de cet appareil via USB"; titre: true; }
+            TexteDuTelephone { text: "Touchez pour plus d'options."; }
+        }
+    }
+}
+
+// Android, étape 4 : la page qui s'ouvre ; sous « Utiliser la connexion USB pour », on
+// touche « Transfert de fichiers ».
+component TelephoneAndroidTransfert inherits Telephone {
+    etape: 4;
+    Rectangle {
+        x: 7px;
+        y: 9px;
+        width: parent.width - 14px;
+        height: options.preferred-height;
+        border-radius: 12px;
+        background: #FFFFFF;
+        options := VerticalLayout {
+            padding: 9px;
+            spacing: 7px;
+            TexteDuTelephone { text: "Utiliser la connexion USB pour"; titre: true; }
+            Rectangle {
+                border-radius: 12px;
+                border-width: 3px;
+                border-color: Theme.jaune-bord;
+                background: Theme.jaune;
+                HorizontalLayout {
+                    padding: 5px;
+                    padding-left: 7px;
+                    spacing: 7px;
+                    Rectangle {
+                        width: 14px; height: 14px; border-radius: 7px; border-width: 2px; border-color: #1B2233;
+                        Rectangle { width: 6px; height: 6px; border-radius: 3px; background: #1B2233; }
+                    }
+                    Text {
+                        text: "Transfert de fichiers";
+                        font-size: 11px;
+                        font-weight: 800;
+                        color: #1B2233;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 7px;
+                Rectangle { width: 14px; height: 14px; border-radius: 7px; border-width: 2px; border-color: #4A5468; }
+                TexteDuTelephone { text: "Partage de connexion"; vertical-alignment: center; }
+            }
+            HorizontalLayout {
+                spacing: 7px;
+                Rectangle { width: 14px; height: 14px; border-radius: 7px; border-width: 2px; border-color: #4A5468; }
+                TexteDuTelephone { text: "Aucun transfert de données"; vertical-alignment: center; }
+            }
+        }
+    }
+}
+
+// iPhone, étape 3 : « Faire confiance à cet ordinateur ? ».
+component IphoneSeFier inherits Telephone {
+    etape: 3;
+    MessageDuTelephone {
+        x: 7px;
+        y: parent.height - self.height - 9px;
+        width: parent.width - 14px;
+        question: "Faire confiance à cet ordinateur ?";
+        detail: "Vos réglages et vos données seront accessibles depuis cet ordinateur.";
+        refus: "Ne pas se fier";
+        accord: "Se fier";
+        empiles: true;
+    }
+}
+
+// iPhone, étape 4 : « Autoriser l'accès aux photos et vidéos ? ».
+component IphoneAutoriser inherits Telephone {
+    etape: 4;
+    MessageDuTelephone {
+        x: 7px;
+        y: parent.height - self.height - 9px;
+        width: parent.width - 14px;
+        question: "Autoriser l'accès aux photos et vidéos ?";
+        detail: "L'ordinateur pourra voir les photos et vidéos de cet iPhone.";
+        refus: "Ne pas autoriser";
+        accord: "Autoriser";
+        empiles: true;
+    }
+}
+
+// Une consigne numérotée. Le numéro est le même que sur le dessin du téléphone.
+component Etape inherits HorizontalLayout {
+    in property <int> numero;
+    in property <string> texte;
+    spacing: 12px;
+    horizontal-stretch: 1;
+    VerticalLayout {
+        alignment: start;
+        Rectangle {
+            width: 36px;
+            height: 36px;
+            border-radius: 18px;
+            background: Theme.texte;
+            Text {
+                text: numero;
+                font-size: 19px;
+                font-weight: 800;
+                color: Theme.surface;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+    // Centrée sur le rond quand la phrase tient sur une ligne ; sinon elle le dépasse.
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        Phrase { text: texte; }
+    }
+}
+
+// « Quel téléphone avez-vous ? » : l'un des deux choix. Le choix retenu a un cadre noir
+// épais et une coche (comme une photo choisie) ; l'autre est sur fond gris doux.
+component ChoixTelephone inherits Rectangle {
+    in property <string> titre;
+    in property <string> detail;
+    in property <bool> choisi;
+    callback clique();
+
+    min-height: max(Theme.hauteur-bouton, contenu.min-height);
+    // Les mots ne sont jamais coupés : le bouton garde la largeur de son contenu.
+    min-width: contenu.min-width;
+    horizontal-stretch: 0;
+    border-radius: Theme.arrondi;
+    border-width: choisi ? 3px : 2px;
+    border-color: choisi ? Theme.bordure : Theme.bord-bouton;
+    background: zone.pressed ? Theme.surface-douce.darker(0.08)
+        : choisi ? Theme.surface
+        : zone.has-hover ? Theme.surface-douce.darker(0.03)
+        : Theme.surface-douce;
+    drop-shadow-color: choisi ? Theme.bordure : Theme.bord-bouton;
+    drop-shadow-blur: 0px;
+    drop-shadow-offset-y: zone.pressed ? 1px : Theme.relief;
+    accessible-role: button;
+    accessible-label: choisi ? "\{titre}, choisi" : titre;
+    accessible-description: detail;
+    accessible-action-default => { clique(); }
+
+    contenu := HorizontalLayout {
+        padding: 12px;
+        padding-left: 16px;
+        padding-right: 18px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 38px;
+                height: 38px;
+                border-radius: 19px;
+                background: choisi ? Theme.texte : Theme.surface;
+                border-width: 3px;
+                border-color: Theme.texte;
+                if choisi: Dessin { forme: "coche"; couleur: Theme.surface; width: 24px; height: 24px; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Dessin { forme: "telephone"; width: Theme.dessin-bouton * 1.2; height: self.width; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text {
+                text: titre;
+                font-size: Theme.texte-bouton;
+                font-weight: 700;
+                color: Theme.texte;
+                wrap: no-wrap;
+            }
+            Text {
+                text: detail;
+                font-size: Theme.texte-courant;
+                color: choisi ? Theme.texte : Theme.texte-doux;
+                wrap: no-wrap;
+            }
+        }
+    }
+
+    zone := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clique(); }
+    }
+}
+
+// Carte « Branchez le téléphone » : sur la ligne du titre, les deux choix « Téléphone
+// Android » / « iPhone » (gardés d'une fois sur l'autre) ; dessous, les dessins et les
+// consignes de ce téléphone. Tout l'accueil tient en 1366 × 768 sans défilement.
+component CarteBranchez inherits Rectangle {
+    property <bool> iphone: Appli.sorte-de-telephone == SorteDeTelephone.iphone;
+    function choisir(sorte: SorteDeTelephone) {
+        Appli.sorte-de-telephone = sorte;
+        Appli.garder-sorte-de-telephone(sorte);
+    }
+
+    background: Theme.surface;
+    border-radius: Theme.arrondi;
+    border-width: 1px;
+    border-color: Theme.ligne;
+    drop-shadow-color: Theme.ombre;
+    drop-shadow-blur: 10px;
+    drop-shadow-offset-y: 2px;
+    VerticalLayout {
+        padding: 12px;
+        padding-left: 22px;
+        padding-right: 22px;
+        spacing: 10px;
+
+        // --- Titre et « lequel avez-vous ? » ---
+        HorizontalLayout {
+            spacing: Theme.espacement;
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                Question { text: "Branchez le téléphone"; }
+            }
+            ChoixTelephone {
+                titre: "Téléphone Android";
+                detail: "Samsung, Xiaomi, Google…";
+                choisi: !iphone;
+                clique => { choisir(SorteDeTelephone.android); }
+            }
+            ChoixTelephone {
+                titre: "iPhone";
+                detail: "Apple";
+                choisi: iphone;
+                clique => { choisir(SorteDeTelephone.iphone); }
+            }
+        }
+
+        // --- Les dessins (étapes 3 et 4) et les consignes de ce téléphone ---
+        HorizontalLayout {
+            spacing: 28px;
+            VerticalLayout {
+                alignment: start;
+                HorizontalLayout {
+                    spacing: 16px;
+                    padding-top: 10px;
+                    padding-left: 10px;
+                    if !iphone: TelephoneAndroidVolet { }
+                    if !iphone: TelephoneAndroidTransfert { }
+                    if iphone: IphoneSeFier { }
+                    if iphone: IphoneAutoriser { }
+                }
+            }
+            VerticalLayout {
+                spacing: 8px;
+                alignment: start;
+                horizontal-stretch: 1;
+                if !iphone: Etape { numero: 1; texte: "Branchez le câble entre le téléphone et l'ordinateur."; }
+                if !iphone: Etape { numero: 2; texte: "Déverrouillez le téléphone : son écran doit être allumé."; }
+                if !iphone: Etape { numero: 3; texte: "Faites glisser un doigt du haut de l'écran du téléphone vers le bas. Touchez la ligne qui parle d'« USB » (souvent « Recharge de cet appareil via USB »)."; }
+                if !iphone: Etape { numero: 4; texte: "Une page s'ouvre. Sous « Utiliser la connexion USB pour », touchez « Transfert de fichiers »."; }
+                if !iphone: Etape { numero: 5; texte: "Si le téléphone demande « Autoriser l'accès aux données du téléphone ? », touchez « Autoriser »."; }
+                if iphone: Etape { numero: 1; texte: "Branchez le câble entre l'iPhone et l'ordinateur."; }
+                if iphone: Etape { numero: 2; texte: "Déverrouillez l'iPhone avec votre code."; }
+                if iphone: Etape { numero: 3; texte: "L'iPhone demande « Faire confiance à cet ordinateur ? » : touchez « Se fier », puis tapez votre code."; }
+                if iphone: Etape { numero: 4; texte: "S'il demande « Autoriser l'accès aux photos et vidéos ? », touchez « Autoriser »."; }
+
+                if Appli.message-telephone != "": Encadre {
+                    dessin: "attention";
+                    texte: Appli.message-telephone;
+                }
+                if Appli.telephone == EtatTelephone.recherche: HorizontalLayout {
+                    spacing: 14px;
+                    alignment: start;
+                    AnimationRecherche { width: 40px; }
+                    Phrase { text: "Je cherche le téléphone…"; font-weight: 700; vertical-alignment: center; }
+                }
+                if Appli.telephone != EtatTelephone.recherche: Phrase {
+                    text: "Dès que le téléphone est branché et autorisé, je le vois tout seul.";
+                    font-weight: 700;
+                    color: Theme.texte-doux;
+                }
+            }
+        }
+    }
+}
+
+// Carte « Le téléphone est branché. Il contient … ».
+component CarteBranche inherits Rectangle {
+    background: Theme.surface;
+    border-radius: Theme.arrondi;
+    border-width: 1px;
+    border-color: Theme.ligne;
+    drop-shadow-color: Theme.ombre;
+    drop-shadow-blur: 10px;
+    drop-shadow-offset-y: 2px;
+    HorizontalLayout {
+        padding: 16px;
+        padding-left: 20px;
+        spacing: 20px;
+        VerticalLayout {
+            alignment: center;
+            if Appli.lecture-en-cours: AnimationRecherche { }
+            if !Appli.lecture-en-cours: Medaillon { dessin: "telephone"; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            Phrase { text: "Le téléphone est branché."; font-weight: 700; font-size: Theme.texte-bouton; }
+            Phrase {
+                text: Appli.lecture-en-cours
+                    ? "Je regarde les photos du téléphone…"
+                    : "Il contient \{Mots.photos(Appli.photos-sur-telephone)}.";
+                color: Theme.texte-doux;
+            }
+        }
+    }
+}
+
+// Quelques-unes des photos à copier, posées en éventail comme des tirages sur une table.
+// Slint ne sait tourner que des images : l'ombre et le bord blanc de chaque tirage sont
+// donc de petites images unies, tournées du même angle que la photo, autour du même centre.
+component Eventail inherits Rectangle {
+    property <length> cote: 74px;
+    property <length> pas: 38px;
+    property <int> nombre: Appli.apercu-nouvelles.length;
+    width: cote + pas * max(0, nombre - 1) + 20px;
+    height: cote + 24px;
+
+    for index[rang] in Appli.apercu-nouvelles: Rectangle {
+        property <angle> angle: (rang - (nombre - 1) / 2.0) * 11deg;
+        x: 10px + rang * pas;
+        y: 12px;
+        width: cote;
+        height: cote;
+        init => { Appli.vignette-demandee(index); }
+        Image {
+            y: 3px;
+            width: parent.width;
+            height: parent.height;
+            rotation-angle: angle;
+            source: @image-url("images/ombre.png");
+            image-fit: fill;
+        }
+        Image {
+            width: parent.width;
+            height: parent.height;
+            rotation-angle: angle;
+            source: @image-url("images/blanc.png");
+            image-fit: fill;
+        }
+        Image {
+            x: 6px;
+            y: 6px;
+            width: parent.width - 12px;
+            height: parent.height - 12px;
+            rotation-angle: angle;
+            source: Appli.photos[index].vignette;
+            image-fit: cover;
+        }
+    }
+}
+
+// « Bonjour ! » est dans la barre du haut (app.slint) : l'accueil tient ainsi sans
+// défilement sur l'écran d'un portable, même quand il faut expliquer le branchement.
+export component EcranAccueil inherits VerticalLayout {
+    spacing: Theme.espacement;
+    alignment: start;
+
+    // --- État du téléphone ---
+    if Appli.telephone == EtatTelephone.branche: CarteBranche { }
+    if Appli.telephone != EtatTelephone.branche: CarteBranchez { }
+
+    Question { text: "Que voulez-vous faire ?"; }
+
+    // --- Action principale : le plus gros bouton de l'écran ---
+    // Sans téléphone, la carte au-dessus dit déjà quoi faire : pas de tuile grise en plus
+    // (l'accueil doit tenir sans défilement).
+    if Appli.telephone == EtatTelephone.branche && Appli.lecture-en-cours: Tuile {
+        dessin: "copier";
+        taille-dessin: Theme.grand-medaillon;
+        titre: "Copier les nouvelles photos sur l'ordinateur";
+        explication: "Je regarde quelles photos sont nouvelles. La première fois, cela peut prendre une minute.";
+        cliquable: false;
+        en-attente: true;
+    }
+    if Appli.telephone == EtatTelephone.branche && !Appli.lecture-en-cours && Appli.nouvelles-photos > 0: Tuile {
+        dessin: "copier";
+        taille-dessin: Theme.grand-medaillon;
+        genre: Genre.conseille;
+        titre: "Copier les nouvelles photos sur l'ordinateur";
+        explication: Appli.nouvelles-photos == 1
+            ? "1 photo n'est pas encore à l'abri. Vous pourrez choisir."
+            : "\{Appli.nouvelles-photos} photos ne sont pas encore à l'abri. Vous pourrez choisir lesquelles.";
+        clique => { Appli.ecran = Ecran.choix; }
+        VerticalLayout {
+            alignment: center;
+            Eventail { }
+        }
+    }
+    if Appli.telephone == EtatTelephone.branche && !Appli.lecture-en-cours && Appli.nouvelles-photos == 0: Tuile {
+        dessin: "coche";
+        taille-dessin: Theme.grand-medaillon;
+        rassurante: true;
+        cliquable: false;
+        titre: "Toutes les photos sont à l'abri";
+        explication: "Il n'y a rien de nouveau à copier sur l'ordinateur.";
+    }
+
+    // --- Les autres choix, côte à côte ---
+    cote-a-cote := HorizontalLayout {
+        spacing: Theme.espacement;
+        // Deux tuiles de même largeur.
+        Tuile {
+            width: (cote-a-cote.width - Theme.espacement) / 2;
+            dessin: "oeil";
+            titre: "Regarder mes photos";
+            explication: Appli.photos.length == 0
+                ? "Il n'y a pas encore de photos."
+                : "\{Mots.photos(Appli.photos.length)}, rangées par date.";
+            clique => { Appli.ecran = Ecran.mes-photos; }
+        }
+        Tuile {
+            width: (cote-a-cote.width - Theme.espacement) / 2;
+            dessin: "poubelle";
+            titre: "La poubelle";
+            explication: Appli.poubelle.length == 0 ? "Elle est vide."
+                : Appli.poubelle.length == 1 ? "1 photo, à remettre si besoin."
+                : "\{Appli.poubelle.length} photos, à remettre si besoin.";
+            clique => {
+                Appli.message-poubelle = "";
+                Appli.ecran = Ecran.poubelle;
+            }
+        }
+    }
+
+    // --- Où sont rangées les photos (on peut choisir un autre endroit) ---
+    // Bandeau discret. L'accueil entier tient sur l'écran d'un portable (1366 × 768).
+    Rectangle {
+        background: Theme.fond.darker(0.03);
+        border-radius: Theme.arrondi;
+        border-width: 1px;
+        border-color: Theme.ligne;
+        HorizontalLayout {
+            padding: 4px;
+            padding-left: 20px;
+            padding-right: 6px;
+            spacing: 16px;
+            VerticalLayout {
+                alignment: center;
+                Dessin { forme: "dossier"; width: 34px; height: 34px; }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                horizontal-stretch: 1;
+                Phrase { text: "Les photos copiées sont rangées ici :"; color: Theme.texte-doux; }
+                Phrase { text: Appli.destination; font-weight: 700; }
+                if Appli.message-destination != "": Phrase {
+                    text: Appli.message-destination;
+                    font-weight: 700;
+                }
+            }
+            GrosBouton {
+                dessin: "dossier";
+                texte: "Choisir un autre endroit";
+                une-ligne: true;
+                clique => { Appli.choisir-destination(); }
+            }
+        }
+    }
+}

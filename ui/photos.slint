@@ -1,0 +1,302 @@
+// « Mes photos » (rangées par mois) et la visionneuse (une photo en grand).
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Appli, Ecran, EtatTelephone, Mots, PhotoAffichee } from "etat.slint";
+import { ConfirmationEnlevement } from "confirmation.slint";
+import { Dessin, Encadre, Genre, GrosBouton, LegendePresence, Medaillon, Phrase, Presences, Question, Tirage } from "composants.slint";
+
+export component EcranMesPhotos inherits VerticalLayout {
+    spacing: Theme.espacement;
+
+    if Appli.photos.length == 0: VerticalLayout {
+        spacing: Theme.espacement;
+        alignment: center;
+        vertical-stretch: 1;
+        HorizontalLayout {
+            alignment: center;
+            Medaillon { dessin: "image"; width: 96px; }
+        }
+        Question { text: "Il n'y a pas encore de photos."; horizontal-alignment: center; }
+        Phrase {
+            text: "Branchez le téléphone et copiez les nouvelles photos.";
+            horizontal-alignment: center;
+            color: Theme.texte-doux;
+        }
+    }
+
+    if Appli.photos.length > 0: HorizontalLayout {
+        spacing: Theme.espacement;
+        Phrase {
+            text: "Touchez une photo pour la voir en grand.";
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        GrosBouton {
+            dessin: "lecture";
+            texte: "Regarder en diaporama";
+            une-ligne: true;
+            clique => {
+                Appli.diaporama = true;
+                Appli.ecran = Ecran.visionneuse;
+                Appli.voir-photo(0);
+            }
+        }
+    }
+
+    // Ce qui vient de se passer (par exemple : une photo enlevée depuis la visionneuse).
+    if Appli.message-visionneuse != "": Encadre {
+        dessin: "coche";
+        rassurant: true;
+        texte: Appli.message-visionneuse;
+    }
+
+    if Appli.photos.length > 0: HorizontalLayout {
+        spacing: 48px;
+        alignment: start;
+        LegendePresence { ordinateur: true; }
+        if Appli.telephone == EtatTelephone.branche: LegendePresence { ordinateur: false; }
+    }
+
+    if Appli.photos.length > 0: liste := ListView {
+        vertical-stretch: 1;
+        // Taille d'une case : au moins 170 px, la place est partagée.
+        property <length> ecart: 22px;
+        property <int> colonnes: max(1, Math.floor((self.visible-width - ecart) / (170px + ecart)));
+        property <length> case: (self.visible-width - ecart - colonnes * ecart) / colonnes;
+        init => { Appli.colonnes-changees(colonnes); }
+        changed colonnes => { Appli.colonnes-changees(colonnes); }
+
+        for ligne in Appli.lignes-photos: VerticalLayout {
+            padding-left: liste.ecart;
+            padding-top: ligne.titre != "" ? 22px : liste.ecart / 2;
+            padding-bottom: liste.ecart / 2;
+            if ligne.titre != "": HorizontalLayout {
+                spacing: 16px;
+                alignment: start;
+                Text {
+                    text: ligne.titre;
+                    font-size: Theme.titre-moyen;
+                    font-weight: 700;
+                    color: Theme.texte;
+                }
+                Text {
+                    text: ligne.resume;
+                    font-size: Theme.texte-courant;
+                    color: Theme.texte-doux;
+                    vertical-alignment: center;
+                }
+            }
+            if ligne.titre == "": HorizontalLayout {
+                spacing: liste.ecart;
+                alignment: start;
+                for colonne in ligne.nombre: Tirage {
+                    property <int> index: ligne.debut + colonne;
+                    // La ListView réutilise les cases en faisant défiler : redemander à chaque changement.
+                    init => { if (Appli.photos[index].vignette.width == 0) { Appli.vignette-demandee(index); } }
+                    changed index => { if (Appli.photos[index].vignette.width == 0) { Appli.vignette-demandee(index); } }
+                    width: liste.case;
+                    height: liste.case;
+                    photo: Appli.photos[index].vignette;
+                    a-l-abri: Appli.photos[index].a-l-abri;
+                    sur-telephone: Appli.photos[index].sur-telephone;
+                    video: Appli.photos[index].video;
+                    description: Appli.photos[index].video ? "Vidéo de \{Appli.photos[index].mois}" : "Photo de \{Appli.photos[index].mois}";
+                    clique => {
+                        Appli.diaporama = false;
+                        Appli.ecran = Ecran.visionneuse;
+                        Appli.voir-photo(index);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Titre de la visionneuse (affiché dans la barre du haut).
+export global TextesVisionneuse {
+    out property <int> nombre: Appli.photos.length;
+    out property <PhotoAffichee> photo: Appli.photos[Appli.index-photo];
+    out property <string> titre: "Photo \{Appli.index-photo + 1} sur \{nombre}";
+}
+
+export component EcranVisionneuse inherits Rectangle {
+    property <int> nombre: TextesVisionneuse.nombre;
+    property <PhotoAffichee> photo: TextesVisionneuse.photo;
+    // La personne a touché « Enlever du téléphone » : on lui demande de confirmer.
+    property <bool> confirmation: false;
+
+    // Diaporama : une nouvelle photo toutes les 5 secondes, seulement si la personne l'a demandé.
+    Timer {
+        interval: 5s;
+        running: Appli.diaporama && nombre > 1 && !confirmation;
+        triggered => { Appli.voir-photo(Math.mod(Appli.index-photo + 1, nombre)); }
+    }
+
+    VerticalLayout {
+        spacing: 16px;
+
+        HorizontalLayout {
+            spacing: 20px;
+            alignment: start;
+            Text {
+                text: photo.mois;
+                font-size: Theme.titre-moyen;
+                font-weight: 700;
+                color: Theme.texte;
+                vertical-alignment: center;
+            }
+            // Où est cette photo : icônes + phrase.
+            Rectangle {
+                background: Theme.surface;
+                border-radius: 30px;
+                border-width: 2px;
+                border-color: Theme.ligne;
+                HorizontalLayout {
+                    padding: 6px;
+                    padding-right: 18px;
+                    spacing: 12px;
+                    Presences {
+                        sur-ordinateur: photo.a-l-abri;
+                        sur-telephone: photo.sur-telephone;
+                        taille: 30px;
+                    }
+                    Text {
+                        text: photo.a-l-abri && photo.sur-telephone ? "Sur l'ordinateur et sur le téléphone"
+                            : photo.a-l-abri ? "Sur l'ordinateur (à l'abri)"
+                            : "Seulement sur le téléphone";
+                        font-size: Theme.texte-courant;
+                        color: Theme.texte;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 200px;
+            background: Theme.surface-douce;
+            border-radius: Theme.arrondi;
+            Image {
+                x: 16px;
+                y: 16px;
+                width: parent.width - 32px;
+                height: parent.height - 32px;
+                source: Appli.grande-photo;
+                image-fit: contain;
+                accessible-role: image;
+                accessible-label: "Photo \{Appli.index-photo + 1} sur \{nombre}";
+            }
+            // Une vidéo : on voit son début ; le gros bouton jaune l'ouvre dans le lecteur
+            // de vidéos de l'ordinateur.
+            if photo.video: VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    alignment: center;
+                    GrosBouton {
+                        dessin: "lecture";
+                        texte: "Regarder la vidéo";
+                        genre: Genre.conseille;
+                        une-ligne: true;
+                        clique => {
+                            Appli.diaporama = false;
+                            Appli.regarder-video(Appli.index-photo);
+                        }
+                    }
+                }
+            }
+            // Le message s'affiche par-dessus le bas de la photo : il ne pousse jamais
+            // les boutons (ils restent toujours au même endroit).
+            if Appli.message-visionneuse != "": Encadre {
+                x: 16px;
+                y: parent.height - self.height - 16px;
+                width: parent.width - 32px;
+                dessin: photo.a-l-abri ? "coche" : "telephone";
+                rassurant: photo.a-l-abri;
+                texte: Appli.message-visionneuse;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: Theme.espacement;
+            GrosBouton {
+                dessin: "retour";
+                texte: "Photo précédente";
+                centre: true;
+                horizontal-stretch: 1;
+                actif: Appli.index-photo > 0;
+                clique => { Appli.voir-photo(Appli.index-photo - 1); }
+            }
+            GrosBouton {
+                dessin: Appli.diaporama ? "pause" : "lecture";
+                texte: Appli.diaporama ? "Arrêter le diaporama" : "Diaporama";
+                centre: true;
+                horizontal-stretch: 1;
+                actif: nombre > 1;
+                clique => { Appli.diaporama = !Appli.diaporama; }
+            }
+            GrosBouton {
+                dessin: "suivant";
+                texte: "Photo suivante";
+                centre: true;
+                horizontal-stretch: 1;
+                actif: Appli.index-photo < nombre - 1;
+                clique => { Appli.voir-photo(Appli.index-photo + 1); }
+            }
+        }
+
+        // Ce qu'on peut faire de cette photo. La rangée garde toujours sa place, même vide :
+        // d'une photo à l'autre, les boutons ne bougent jamais (sinon un clic répété sur
+        // « Photo suivante » pourrait tomber sur « Enlever du téléphone »).
+        HorizontalLayout {
+            spacing: Theme.espacement;
+            alignment: center;
+            // Rien à proposer (photo seulement sur l'ordinateur) : un bouton invisible de même
+            // taille garde la place.
+            if photo.a-l-abri && !photo.sur-telephone: GrosBouton {
+                dessin: "copier";
+                texte: "Copier cette photo sur l'ordinateur";
+                une-ligne: true;
+                visible: false;
+                actif: false;
+            }
+            if !photo.a-l-abri: GrosBouton {
+                dessin: "copier";
+                texte: Appli.action-en-cours ? "Je copie la photo…" : "Copier cette photo sur l'ordinateur";
+                genre: Genre.conseille;
+                actif: !Appli.action-en-cours;
+                une-ligne: true;
+                clique => {
+                    Appli.diaporama = false;
+                    Appli.copier-photo(Appli.index-photo);
+                }
+            }
+            if photo.sur-telephone: GrosBouton {
+                dessin: "poubelle";
+                texte: Appli.action-en-cours ? "J'enlève la photo du téléphone…" : "Enlever du téléphone";
+                genre: Genre.jeter;
+                actif: !Appli.action-en-cours;
+                une-ligne: true;
+                clique => {
+                    Appli.diaporama = false;
+                    confirmation = true;
+                }
+            }
+        }
+    }
+
+    // Confirmation : rien n'est enlevé du téléphone sans un choix explicite ;
+    // deux étapes si la photo n'est pas sur l'ordinateur.
+    if confirmation: ConfirmationEnlevement {
+        width: parent.width;
+        height: parent.height;
+        nombre: 1;
+        a-copier: photo.a-l-abri ? 0 : 1;
+        annuler => { confirmation = false; }
+        enlever(copier-d-abord) => {
+            confirmation = false;
+            Appli.enlever-photo(Appli.index-photo, copier-d-abord);
+        }
+    }
+}

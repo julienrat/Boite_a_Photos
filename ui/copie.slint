@@ -1,0 +1,263 @@
+// Écran de copie : « Je copie vos photos », puis « C'est fait ! ».
+
+import { Theme } from "theme.slint";
+import { Appli, Ecran, EtatCopie, Mots } from "etat.slint";
+import { Dessin, Encadre, Genre, GrosBouton, Medaillon, Phrase, Question } from "composants.slint";
+
+// Le téléphone, l'ordinateur, et une photo qui va de l'un à l'autre.
+component Voyage inherits HorizontalLayout {
+    spacing: 16px;
+    VerticalLayout {
+        alignment: end;
+        spacing: 6px;
+        Dessin { forme: "telephone"; width: 60px; height: 60px; }
+        Phrase { text: "Téléphone"; font-weight: 700; horizontal-alignment: center; }
+    }
+    chemin := Rectangle {
+        horizontal-stretch: 1;
+        min-height: 90px;
+        // Pointillés : le chemin des photos.
+        for i in Math.floor(chemin.width / 28px): Rectangle {
+            x: i * 28px;
+            y: chemin.height - 48px;
+            width: 16px;
+            height: 5px;
+            border-radius: 2px;
+            background: Theme.ligne;
+        }
+        // La photo qui voyage (recommence toutes les 1,6 seconde).
+        property <float> avance: Math.mod(animation-tick() / 1ms, 1600) / 1600;
+        Rectangle {
+            width: 48px;
+            height: 48px;
+            x: (chemin.width - self.width) * avance;
+            y: chemin.height - 84px - Math.sin(avance * 180deg) * 16px;
+            background: Theme.surface;
+            drop-shadow-blur: 6px;
+            drop-shadow-color: Theme.ombre;
+            Rectangle {
+                x: 5px;
+                y: 5px;
+                width: parent.width - 10px;
+                height: parent.height - 10px;
+                background: @linear-gradient(180deg, #5F9FD8 0%, #E0F0FB 55%, #6EA548 56%, #4F8038 100%);
+            }
+        }
+    }
+    VerticalLayout {
+        alignment: end;
+        spacing: 6px;
+        Dessin { forme: "ordinateur"; width: 60px; height: 60px; }
+        Phrase { text: "Ordinateur"; font-weight: 700; horizontal-alignment: center; }
+    }
+}
+
+component Avancement inherits Rectangle {
+    in property <float> part;
+    height: 26px;
+    border-radius: self.height / 2;
+    background: Theme.surface-douce;
+    border-width: 2px;
+    border-color: Theme.ligne;
+    Rectangle {
+        x: 0;
+        width: max(parent.height, parent.width * clamp(part, 0, 1));
+        height: 100%;
+        border-radius: parent.border-radius;
+        // Vert : ce qui est copié est à l'abri.
+        background: Theme.vert;
+        animate width { duration: 300ms; }
+    }
+}
+
+component CopieEnCours inherits VerticalLayout {
+    spacing: Theme.espacement;
+    Rectangle {
+        background: Theme.surface;
+        border-radius: Theme.arrondi;
+        border-width: 1px;
+        border-color: Theme.ligne;
+        drop-shadow-color: Theme.ombre;
+        drop-shadow-blur: 10px;
+        drop-shadow-offset-y: 2px;
+        VerticalLayout {
+            padding: 24px;
+            spacing: 20px;
+            Voyage { }
+            Text {
+                text: Appli.copie-total == 0 ? "Je prépare…"
+                    : Appli.travail-enlevement
+                        ? "Je m'occupe de la photo \{min(Appli.copie-faites + 1, Appli.copie-total)} sur \{Appli.copie-total}…"
+                        : "Je copie la photo \{min(Appli.copie-faites + 1, Appli.copie-total)} sur \{Appli.copie-total}…";
+                font-size: Theme.titre-moyen;
+                font-weight: 700;
+                color: Theme.texte;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            Avancement {
+                part: Appli.copie-total == 0 ? 0 : Appli.copie-faites / Appli.copie-total;
+            }
+            Encadre {
+                dessin: "telephone";
+                texte: Appli.copie-avec-videos && !Appli.travail-enlevement
+                    ? "Ne débranchez pas le téléphone pendant la copie. Les vidéos sont longues à copier : c'est normal si l'avancement s'arrête un moment."
+                    : "Ne débranchez pas le téléphone pendant la copie.";
+            }
+        }
+    }
+}
+
+component CopieTerminee inherits VerticalLayout {
+    alignment: start;
+    // Tout le bilan dans une carte blanche, comme les autres écrans.
+    Rectangle {
+        background: Theme.surface;
+        border-radius: Theme.arrondi;
+        border-width: 1px;
+        border-color: Theme.ligne;
+        drop-shadow-color: Theme.ombre;
+        drop-shadow-blur: 10px;
+        drop-shadow-offset-y: 2px;
+        VerticalLayout {
+            padding: 32px;
+            spacing: Theme.espacement;
+            HorizontalLayout {
+                alignment: center;
+                Medaillon { dessin: "coche"; width: 96px; fond: Theme.vert; couleur: Theme.sur-couleur; }
+            }
+            Text {
+                text: "C'est fait !";
+                font-size: Theme.titre;
+                font-weight: 800;
+                color: Theme.texte;
+                horizontal-alignment: center;
+            }
+            Phrase { text: Appli.copie-message; horizontal-alignment: center; }
+            if Appli.copie-chemin != "": VerticalLayout {
+                spacing: 10px;
+                Phrase {
+                    text: Appli.copie-faites == 1 ? "Sur l'ordinateur, vous la retrouverez ici :" : "Sur l'ordinateur, vous les retrouverez ici :";
+                    color: Theme.texte-doux;
+                    horizontal-alignment: center;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        background: Theme.surface;
+                        border-radius: 12px;
+                        border-width: 2px;
+                        border-color: Theme.ligne;
+                        HorizontalLayout {
+                            padding: 14px;
+                            padding-left: 22px;
+                            padding-right: 22px;
+                            spacing: 12px;
+                            Dessin { forme: "dossier"; width: 28px; height: 28px; }
+                            Phrase { text: Appli.copie-chemin; font-weight: 700; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
+            Encadre {
+                dessin: "coche";
+                rassurant: true;
+                texte: Appli.travail-enlevement
+                    ? "Vous pouvez débrancher le téléphone."
+                    : "Vous pouvez débrancher le téléphone. Les photos restent aussi sur le téléphone.";
+            }
+            HorizontalLayout {
+                spacing: Theme.espacement;
+                GrosBouton {
+                    dessin: "oeil";
+                    texte: "Regarder mes photos";
+                    genre: Genre.conseille;
+                    horizontal-stretch: 1;
+                    clique => { Appli.ecran = Ecran.mes-photos; }
+                }
+                GrosBouton {
+                    dessin: "maison";
+                    texte: "Revenir à l'accueil";
+                    horizontal-stretch: 1;
+                    clique => { Appli.ecran = Ecran.accueil; }
+                }
+            }
+
+            // --- Faire de la place sur le téléphone ---
+            // Seulement pour les photos qui viennent d'être copiées : elles sont à l'abri.
+            // Rien n'est enlevé ici : on les revoit d'abord une à une, puis on confirme.
+            if !Appli.travail-enlevement && Appli.place-a-faire > 0: Rectangle {
+                height: 1px;
+                background: Theme.ligne;
+            }
+            if !Appli.travail-enlevement && Appli.place-a-faire > 0: VerticalLayout {
+                spacing: 12px;
+                Phrase {
+                    text: Appli.place-a-faire == 1
+                        ? "Si vous voulez faire de la place sur le téléphone, vous pouvez maintenant l'enlever : elle est à l'abri. Vous la reverrez avant, et vous confirmerez."
+                        : "Si vous voulez faire de la place sur le téléphone, vous pouvez maintenant les enlever : elles sont à l'abri. Vous les reverrez avant, et vous confirmerez.";
+                    color: Theme.texte-doux;
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    GrosBouton {
+                        dessin: "poubelle";
+                        genre: Genre.jeter;
+                        texte: Appli.place-a-faire == 1
+                            ? "Faire de la place : enlever cette photo du téléphone"
+                            : "Faire de la place : enlever ces \{Appli.place-a-faire} photos du téléphone";
+                        clique => {
+                            Appli.faire-de-la-place();
+                            Appli.ecran = Ecran.verification;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component CopieProbleme inherits VerticalLayout {
+    spacing: Theme.espacement;
+    alignment: start;
+    HorizontalLayout {
+        alignment: center;
+        Medaillon { dessin: "attention"; width: 96px; }
+    }
+    Question {
+        text: Appli.travail-enlevement ? "Je me suis arrêté." : "La copie s'est arrêtée.";
+        horizontal-alignment: center;
+    }
+    Encadre { dessin: "telephone"; texte: Appli.copie-message; }
+    HorizontalLayout {
+        spacing: Theme.espacement;
+        GrosBouton {
+            dessin: "copier";
+            texte: "Copier de nouveau";
+            genre: Genre.conseille;
+            horizontal-stretch: 1;
+            // Les photos déjà copiées ne sont plus proposées.
+            clique => { Appli.ecran = Ecran.choix; }
+        }
+        GrosBouton {
+            dessin: "maison";
+            texte: "Revenir à l'accueil";
+            horizontal-stretch: 1;
+            clique => { Appli.ecran = Ecran.accueil; }
+        }
+    }
+}
+
+// Titre de l'écran (affiché dans la barre du haut).
+export global TextesCopie {
+    out property <string> titre: Appli.travail-enlevement
+        ? (Appli.etat-copie == EtatCopie.en-cours ? "J'enlève les photos du téléphone" : "Photos enlevées du téléphone")
+        : (Appli.etat-copie == EtatCopie.en-cours ? "Copie en cours" : "Copie des photos");
+}
+
+export component EcranCopie inherits VerticalLayout {
+    alignment: start;
+    if Appli.etat-copie == EtatCopie.en-cours: CopieEnCours { }
+    if Appli.etat-copie == EtatCopie.terminee: CopieTerminee { }
+    if Appli.etat-copie == EtatCopie.probleme: CopieProbleme { }
+}

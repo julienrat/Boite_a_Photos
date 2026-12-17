@@ -1,0 +1,130 @@
+// Confirmation avant d'enlever des photos du téléphone (visionneuse et enlèvement en lot).
+//
+// Étape 1 : la question, et ce qui va se passer.
+//   - Tout est sur l'ordinateur : « Oui, enlever » / « Non, garder ».
+//   - Sinon : « Copier d'abord, puis enlever » (jaune, conseillé) / « Enlever sans les
+//     ranger » (rouge : elles vont dans la poubelle, 30 jours) / « Non, garder ».
+// Étape 2 (seulement pour « sans ranger ») : dernière vérification, en toutes lettres :
+//   elles attendront 30 jours dans la poubelle, puis disparaîtront.
+
+import { Theme } from "theme.slint";
+import { Encadre, Genre, GrosBouton, Question } from "composants.slint";
+
+export component ConfirmationEnlevement inherits Rectangle {
+    // Combien de photos seraient enlevées, et combien ne sont pas sur l'ordinateur.
+    in property <int> nombre;
+    in property <int> a-copier;
+    // `copier-d-abord` : faux si la personne a choisi deux fois la poubelle (30 jours).
+    callback enlever(bool);
+    callback annuler();
+
+    property <int> etape: 1;
+    property <bool> une: nombre == 1;
+
+    // Le voile déborde largement pour couvrir toute la fenêtre (barre du haut comprise) ;
+    // les clics à côté ne font rien.
+    Rectangle {
+        x: -4000px;
+        y: -4000px;
+        width: root.width + 8000px;
+        height: root.height + 8000px;
+        background: Theme.voile;
+        TouchArea { }
+    }
+
+    Rectangle {
+        width: min(parent.width - 2 * Theme.marge, 860px);
+        height: carte.preferred-height;
+        background: Theme.surface;
+        border-radius: Theme.arrondi;
+        border-width: 1px;
+        border-color: Theme.ligne;
+        drop-shadow-color: #0F1B3355;
+        drop-shadow-blur: 30px;
+        drop-shadow-offset-y: 8px;
+
+        carte := VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+
+            // --- Étape 1 ---
+            if etape == 1: Question {
+                text: une ? "Enlever cette photo du téléphone ?" : "Enlever ces \{nombre} photos du téléphone ?";
+            }
+            if etape == 1 && a-copier == 0: Encadre {
+                dessin: "ordinateur";
+                rassurant: true;
+                texte: une
+                    ? "Elle reste à l'abri sur l'ordinateur. Avant, je vérifie que la copie est exactement la même."
+                    : "Elles restent à l'abri sur l'ordinateur. Avant, je vérifie que chaque copie est exactement la même.";
+            }
+            if etape == 1 && a-copier == 0: HorizontalLayout {
+                spacing: Theme.espacement;
+                GrosBouton {
+                    dessin: "poubelle";
+                    texte: "Oui, enlever du téléphone";
+                    genre: Genre.jeter;
+                    horizontal-stretch: 1;
+                    clique => { root.enlever(true); }
+                }
+                GrosBouton {
+                    dessin: "croix";
+                    texte: une ? "Non, la garder" : "Non, les garder";
+                    horizontal-stretch: 1;
+                    clique => { root.annuler(); }
+                }
+            }
+            if etape == 1 && a-copier > 0: Encadre {
+                dessin: "attention";
+                texte: une ? "Cette photo n'est pas encore sur l'ordinateur."
+                    : a-copier == 1 ? "1 de ces photos n'est pas encore sur l'ordinateur."
+                    : "\{a-copier} de ces photos ne sont pas encore sur l'ordinateur.";
+            }
+            if etape == 1 && a-copier > 0: GrosBouton {
+                dessin: "copier";
+                genre: Genre.conseille;
+                texte: une
+                    ? "La copier d'abord sur l'ordinateur, puis l'enlever du téléphone"
+                    : "Les copier d'abord sur l'ordinateur, puis les enlever du téléphone";
+                clique => { root.enlever(true); }
+            }
+            if etape == 1 && a-copier > 0: GrosBouton {
+                dessin: "poubelle";
+                genre: Genre.jeter;
+                texte: une ? "L'enlever sans la ranger (elle ira dans la poubelle)" : "Les enlever sans les ranger (elles iront dans la poubelle)";
+                clique => { etape = 2; }
+            }
+            if etape == 1 && a-copier > 0: GrosBouton {
+                dessin: "croix";
+                texte: une ? "Non, la garder" : "Non, les garder";
+                clique => { root.annuler(); }
+            }
+
+            // --- Étape 2 : dernière vérification avant de perdre des photos ---
+            if etape == 2: Question { text: "Dernière vérification"; }
+            if etape == 2: Encadre {
+                dessin: "attention";
+                texte: a-copier == 1
+                    ? "Cette photo n'est pas rangée sur l'ordinateur. Elle attendra 30 jours dans la poubelle : vous pourrez la remettre. Ensuite, elle disparaîtra pour de bon."
+                    : "Ces \{a-copier} photos ne sont pas rangées sur l'ordinateur. Elles attendront 30 jours dans la poubelle : vous pourrez les remettre. Ensuite, elles disparaîtront pour de bon.";
+            }
+            if etape == 2: GrosBouton {
+                dessin: "copier";
+                genre: Genre.conseille;
+                texte: a-copier == 1 ? "Non, la ranger d'abord sur l'ordinateur" : "Non, les ranger d'abord sur l'ordinateur";
+                clique => { root.enlever(true); }
+            }
+            if etape == 2: GrosBouton {
+                dessin: "poubelle";
+                genre: Genre.jeter;
+                texte: a-copier == 1 ? "Oui, la mettre à la poubelle" : "Oui, les mettre à la poubelle";
+                clique => { root.enlever(false); }
+            }
+            if etape == 2: GrosBouton {
+                dessin: "croix";
+                texte: "Non, ne rien enlever";
+                clique => { root.annuler(); }
+            }
+        }
+    }
+}

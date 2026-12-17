@@ -1,0 +1,96 @@
+// « La poubelle » : les photos enlevées du téléphone sans être rangées sur l'ordinateur.
+// Elles y restent 30 jours ; « Remettre » les range à l'abri sur l'ordinateur.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Appli, Mots } from "etat.slint";
+import { Encadre, Genre, GrosBouton, Medaillon, Phrase, Question, Tirage } from "composants.slint";
+
+// Une photo de la poubelle : la photo, le temps qui reste, et « Remettre ».
+component CaseDeLaPoubelle inherits VerticalLayout {
+    in property <int> index;
+    in property <length> cote;
+    spacing: 8px;
+
+    Rectangle {
+        width: cote;
+        height: cote;
+        Tirage {
+            photo: Appli.poubelle[index].vignette;
+            avec-pastille: false;
+            cliquable: false;
+            description: "Photo de \{Appli.poubelle[index].mois}";
+        }
+    }
+    Text {
+        text: Appli.poubelle[index].jours <= 1
+            ? "Disparaît demain"
+            : "Encore \{Appli.poubelle[index].jours} jours";
+        font-size: Theme.texte-courant;
+        color: Theme.texte-doux;
+        horizontal-alignment: center;
+    }
+    GrosBouton {
+        dessin: "remettre";
+        texte: "Remettre";
+        une-ligne: true;
+        // Vert : remise, la photo est à l'abri sur l'ordinateur.
+        genre: Genre.abri;
+        centre: true;
+        actif: !Appli.action-en-cours;
+        clique => { Appli.remettre(index); }
+    }
+}
+
+export component EcranPoubelle inherits VerticalLayout {
+    property <int> total: Appli.poubelle.length;
+    spacing: Theme.espacement;
+
+    Phrase {
+        text: "Les photos enlevées du téléphone sans être rangées sur l'ordinateur attendent ici "
+            + "30 jours. Ensuite, elles disparaissent pour de bon. Touchez « Remettre » pour "
+            + "ranger une photo à l'abri sur l'ordinateur.";
+    }
+
+    if Appli.message-poubelle != "": Encadre {
+        dessin: "coche";
+        rassurant: true;
+        texte: Appli.message-poubelle;
+    }
+
+    if total == 0: VerticalLayout {
+        spacing: Theme.espacement;
+        alignment: center;
+        vertical-stretch: 1;
+        HorizontalLayout {
+            alignment: center;
+            Medaillon { dessin: "poubelle"; width: 96px; }
+        }
+        Question { text: "La poubelle est vide."; horizontal-alignment: center; }
+    }
+
+    if total > 0: liste := ListView {
+        vertical-stretch: 1;
+        property <length> ecart: 26px;
+        // Cases un peu plus larges qu'ailleurs : le bouton « Remettre » doit y tenir.
+        property <int> colonnes: max(1, Math.floor((self.visible-width - ecart) / (230px + ecart)));
+        property <length> case: (self.visible-width - ecart - colonnes * ecart) / colonnes;
+
+        for ligne in Math.ceil(total / colonnes): HorizontalLayout {
+            padding-left: liste.ecart;
+            padding-top: liste.ecart / 2;
+            padding-bottom: liste.ecart / 2;
+            spacing: liste.ecart;
+            alignment: start;
+            for colonne in colonnes: VerticalLayout {
+                property <int> rang: ligne * colonnes + colonne;
+                width: liste.case;
+                alignment: start;
+                if rang < total: CaseDeLaPoubelle {
+                    index: rang;
+                    cote: liste.case;
+                }
+            }
+        }
+    }
+}

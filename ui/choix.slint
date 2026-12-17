@@ -1,0 +1,435 @@
+// « Les photos du téléphone » : toutes les photos du téléphone branché, mois par mois
+// (chaque mois peut être replié). On en choisit, puis :
+// - « Copier sur l'ordinateur » (jaune, conseillé) ;
+// - « Enlever du téléphone » (rouge) : on revoit d'abord les photos (EcranVerification),
+//   puis on confirme (ConfirmationEnlevement, en deux étapes pour les photos sans copie).
+// Au départ, rien n'est choisi (retour d'essai du 17/12/2026) : la personne touche les
+// photos qu'elle veut, ou « Tout choisir », toujours visible dans la barre du bas (en jaune
+// tant que rien n'est choisi : c'est alors l'action conseillée).
+// Les photos en double sur le téléphone ne sont montrées qu'une fois (on peut les montrer).
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Appli, Ecran, Mots } from "etat.slint";
+import { Dessin, Encadre, Genre, GrosBouton, Phrase, Presences, Question, Tirage } from "composants.slint";
+import { ConfirmationEnlevement } from "confirmation.slint";
+
+// Une photo à choisir : coche en haut à gauche, icônes de présence en haut à droite.
+component CaseAChoisir inherits VerticalLayout {
+    in property <int> index;
+    in property <length> cote;
+    property <bool> choisie: Appli.photos[index].choisie;
+    spacing: 6px;
+    // La ListView réutilise les cases en faisant défiler : redemander à chaque changement.
+    init => { if (Appli.photos[index].vignette.width == 0) { Appli.vignette-demandee(index); } }
+    changed index => { if (Appli.photos[index].vignette.width == 0) { Appli.vignette-demandee(index); } }
+
+    Rectangle {
+        width: cote;
+        height: cote;
+        // Cadre épais : la photo est choisie. Dessiné avant la photo, pour que les
+        // pastilles du coin restent par-dessus.
+        if choisie: Rectangle {
+            x: -4px;
+            y: -4px;
+            width: parent.width + 8px;
+            height: parent.height + 8px;
+            border-width: 4px;
+            border-color: Theme.texte;
+            border-radius: 6px;
+        }
+        Tirage {
+            photo: Appli.photos[index].vignette;
+            a-l-abri: Appli.photos[index].a-l-abri;
+            sur-telephone: true;
+            video: Appli.photos[index].video;
+            description: choisie ? "Photo choisie" : "Photo pas choisie";
+            clique => { Appli.basculer-choix(index); }
+        }
+        // La coche, en haut à gauche.
+        Rectangle {
+            x: 12px;
+            y: 12px;
+            width: 38px;
+            height: 38px;
+            border-radius: self.width / 2;
+            background: choisie ? Theme.texte : Theme.surface;
+            border-width: 3px;
+            border-color: Theme.texte;
+            if choisie: Dessin { forme: "coche"; couleur: Theme.surface; width: 24px; height: 24px; }
+        }
+    }
+    Text {
+        text: choisie ? "Choisie" : "Pas choisie";
+        font-size: Theme.texte-courant;
+        font-weight: choisie ? 700 : 400;
+        color: choisie ? Theme.texte : Theme.texte-doux;
+        horizontal-alignment: center;
+    }
+}
+
+// Titre d'un mois : un clic le replie ou le déplie.
+component TitreDuMois inherits Rectangle {
+    in property <string> titre;
+    in property <string> resume;
+    in property <bool> replie;
+    min-height: max(56px, contenu.min-height);
+    border-radius: 12px;
+    background: zone.has-hover ? Theme.surface-douce : transparent;
+    accessible-role: button;
+    accessible-label: replie ? "Montrer les photos de \{titre}" : "Cacher les photos de \{titre}";
+    accessible-action-default => { Appli.basculer-mois(titre); }
+
+    contenu := HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 12px;
+        spacing: 14px;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            // Flèche : vers la droite = replié, vers le bas = ouvert.
+            Dessin {
+                forme: replie ? "suivant" : "dessous";
+                width: 30px;
+                height: 30px;
+            }
+        }
+        Text {
+            text: titre;
+            font-size: Theme.titre-moyen;
+            font-weight: 700;
+            color: Theme.texte;
+            vertical-alignment: center;
+        }
+        Text {
+            text: resume;
+            font-size: Theme.texte-courant;
+            color: Theme.texte-doux;
+            vertical-alignment: center;
+        }
+        Text {
+            text: replie ? "(touchez pour voir les photos)" : "";
+            font-size: Theme.texte-courant;
+            color: Theme.texte-doux;
+            vertical-alignment: center;
+        }
+    }
+    zone := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Appli.basculer-mois(titre); }
+    }
+}
+
+export component EcranChoix inherits Rectangle {
+    property <int> total: Appli.a-choisir.length;
+    property <int> choisies: Appli.nombre-choisies;
+    // Parmi les photos choisies, celles qui ne sont pas encore sur l'ordinateur.
+    property <int> a-copier: Appli.choisies-a-copier;
+
+    VerticalLayout {
+        spacing: Theme.espacement;
+
+        if total == 0: Phrase {
+            text: "Il n'y a pas de photo sur le téléphone.";
+            horizontal-alignment: center;
+        }
+
+        if total > 0: Phrase {
+            text: "Touchez les photos que vous voulez choisir, ou « Tout choisir » en bas. Touchez le nom d'un mois pour le replier.";
+        }
+
+        // Les doubles : on dit combien sont cachés, et on peut les montrer.
+        if Appli.photos-en-double > 0: HorizontalLayout {
+            spacing: Theme.espacement;
+            Encadre {
+                horizontal-stretch: 1;
+                dessin: "loupe";
+                texte: Appli.montrer-doubles
+                    ? (Appli.photos-en-double == 1
+                        ? "1 photo est en double sur le téléphone : elle est montrée quand même."
+                        : "\{Appli.photos-en-double} photos sont en double sur le téléphone : elles sont montrées quand même.")
+                    : (Appli.photos-en-double == 1
+                        ? "1 photo est en double sur le téléphone : je ne la montre qu'une fois."
+                        : "\{Appli.photos-en-double} photos sont en double sur le téléphone : je ne les montre qu'une fois.");
+            }
+            VerticalLayout {
+                alignment: center;
+                GrosBouton {
+                    dessin: Appli.montrer-doubles ? "croix" : "oeil";
+                    texte: Appli.montrer-doubles ? "Cacher les doubles" : "Montrer les doubles";
+                    une-ligne: true;
+                    clique => { Appli.basculer-doubles(); }
+                }
+            }
+        }
+
+        if total > 0: liste := ListView {
+            vertical-stretch: 1;
+            property <length> ecart: 26px;
+            property <int> colonnes: max(1, Math.floor((self.visible-width - ecart) / (170px + ecart)));
+            property <length> case: (self.visible-width - ecart - colonnes * ecart) / colonnes;
+            init => { Appli.colonnes-changees(colonnes); }
+            changed colonnes => { Appli.colonnes-changees(colonnes); }
+
+            for ligne in Appli.lignes-choix: VerticalLayout {
+                padding-left: liste.ecart - 6px;
+                padding-top: ligne.titre != "" ? 14px : liste.ecart / 2;
+                padding-bottom: liste.ecart / 2;
+                if ligne.titre != "": TitreDuMois {
+                    titre: ligne.titre;
+                    resume: ligne.resume;
+                    replie: ligne.replie;
+                }
+                if ligne.titre == "": HorizontalLayout {
+                    padding-left: 6px;
+                    spacing: liste.ecart;
+                    alignment: start;
+                    for colonne in ligne.nombre: CaseAChoisir {
+                        width: liste.case;
+                        index: Appli.a-choisir[ligne.debut + colonne];
+                        cote: liste.case;
+                    }
+                }
+            }
+        }
+
+        // En bas, toujours visible : combien de photos, et les deux actions.
+        if total > 0: Rectangle {
+            background: Theme.surface;
+            border-radius: Theme.arrondi;
+            border-width: 1px;
+            border-color: Theme.ligne;
+            drop-shadow-color: Theme.ombre;
+            drop-shadow-blur: 10px;
+            drop-shadow-offset-y: -1px;
+            VerticalLayout {
+                padding: 14px;
+                padding-left: 20px;
+                padding-right: 20px;
+                padding-bottom: 18px;
+                spacing: 10px;
+                HorizontalLayout {
+                    spacing: Theme.espacement;
+                    Text {
+                        // Le compte, et ce qui manque sur l'ordinateur : on sait toujours
+                        // pourquoi le bouton jaune est (ou n'est pas) disponible.
+                        text: "\{Mots.choisies(choisies)} sur \{total}"
+                            + (choisies == 0 ? ". Touchez les photos à copier, ou « Tout choisir »."
+                                : a-copier == 0 ? (choisies == 1 ? ". Elle est déjà à l'abri sur l'ordinateur." : ". Elles sont déjà toutes à l'abri sur l'ordinateur.")
+                                : a-copier == choisies ? ""
+                                : a-copier == 1 ? ", dont 1 qui n'est pas encore sur l'ordinateur."
+                                : ", dont \{a-copier} qui ne sont pas encore sur l'ordinateur.");
+                        font-size: Theme.texte-bouton;
+                        font-weight: 700;
+                        color: Theme.texte;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    // Toujours visibles, à côté du compte. Tant que rien n'est choisi,
+                    // « Tout choisir » est l'action conseillée (jaune) : le bouton « Copier »
+                    // est alors gris, il n'y a donc qu'un seul bouton jaune actif.
+                    VerticalLayout {
+                        alignment: center;
+                        GrosBouton {
+                            dessin: "coche";
+                            texte: "Tout choisir";
+                            genre: choisies == 0 ? Genre.conseille : Genre.neutre;
+                            une-ligne: true;
+                            actif: choisies < total;
+                            clique => { Appli.tout-choisir(true); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        GrosBouton {
+                            dessin: "croix";
+                            texte: "Ne rien choisir";
+                            une-ligne: true;
+                            actif: choisies > 0;
+                            clique => { Appli.tout-choisir(false); }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: Theme.espacement;
+                    // L'action conseillée (jaune) est la plus grande : elle prend toute la
+                    // place qui reste ; « Enlever » garde la largeur de ses mots.
+                    GrosBouton {
+                        horizontal-stretch: 1;
+                        dessin: "copier";
+                        genre: Genre.conseille;
+                        texte: a-copier == 1 ? "Copier la photo sur l'ordinateur"
+                            : a-copier > 1 ? "Copier les \{a-copier} photos sur l'ordinateur"
+                            : choisies > 0 ? "Déjà à l'abri sur l'ordinateur"
+                            : "Copier sur l'ordinateur";
+                        actif: a-copier > 0;
+                        clique => {
+                            Appli.ecran = Ecran.copie;
+                            Appli.copier();
+                        }
+                    }
+                    GrosBouton {
+                        dessin: "poubelle";
+                        genre: Genre.jeter;
+                        texte: "Enlever du téléphone";
+                        une-ligne: true;
+                        actif: choisies > 0;
+                        // D'abord revoir les photos une à une (écran « Vérifier avant d'enlever »).
+                        clique => {
+                            Appli.preparer-verification();
+                            Appli.ecran = Ecran.verification;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Une photo qui va être enlevée : on la revoit, et on peut la garder d'un clic.
+component CaseAVerifier inherits VerticalLayout {
+    in property <int> index;
+    in property <length> cote;
+    property <bool> enlevee: Appli.photos[index].choisie;
+    property <bool> a-l-abri: Appli.photos[index].a-l-abri;
+    spacing: 6px;
+    init => { if (Appli.photos[index].vignette.width == 0) { Appli.vignette-demandee(index); } }
+    changed index => { if (Appli.photos[index].vignette.width == 0) { Appli.vignette-demandee(index); } }
+
+    Rectangle {
+        width: cote;
+        height: cote;
+        // Cadre rouge épais : cette photo va être enlevée (rouge = jeter). Dessiné avant
+        // la photo, pour que les pastilles du coin restent par-dessus.
+        if enlevee: Rectangle {
+            x: -4px;
+            y: -4px;
+            width: parent.width + 8px;
+            height: parent.height + 8px;
+            border-width: 5px;
+            border-color: Theme.rouge;
+            border-radius: 6px;
+        }
+        Tirage {
+            photo: Appli.photos[index].vignette;
+            a-l-abri: a-l-abri;
+            sur-telephone: true;
+            video: Appli.photos[index].video;
+            description: enlevee ? "Sera enlevée du téléphone" : "Reste sur le téléphone";
+            clique => { Appli.basculer-choix(index); }
+        }
+        Rectangle {
+            x: 12px;
+            y: 12px;
+            width: 38px;
+            height: 38px;
+            border-radius: self.width / 2;
+            background: enlevee ? Theme.rouge : Theme.surface;
+            border-width: 3px;
+            border-color: enlevee ? Theme.rouge : Theme.texte;
+            if enlevee: Dessin { forme: "poubelle"; couleur: Theme.sur-couleur; width: 24px; height: 24px; }
+        }
+    }
+    Text {
+        text: !enlevee ? "Reste sur le téléphone"
+            : a-l-abri ? "À l'abri sur l'ordinateur"
+            : "Pas sur l'ordinateur";
+        font-size: Theme.texte-courant;
+        font-weight: enlevee && !a-l-abri ? 800 : 400;
+        color: enlevee ? Theme.texte : Theme.texte-doux;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+// « Vérifier avant d'enlever » : toutes les photos choisies pour être enlevées du
+// téléphone, revues une à une. Un clic sur une photo la garde sur le téléphone.
+export component EcranVerification inherits Rectangle {
+    property <int> total: Appli.a-verifier.length;
+    property <int> enlevees: Appli.nombre-choisies;
+    property <int> a-copier: Appli.choisies-a-copier;
+    property <bool> confirmation: false;
+
+    VerticalLayout {
+        spacing: Theme.espacement;
+
+        Encadre {
+            dessin: a-copier > 0 ? "attention" : "ordinateur";
+            rassurant: a-copier == 0;
+            texte: (enlevees == 1 ? "1 photo va être enlevée du téléphone" : "\{enlevees} photos vont être enlevées du téléphone")
+                + (a-copier == 0 ? (enlevees == 1 ? ". Elle est à l'abri sur l'ordinateur." : ". Elles sont toutes à l'abri sur l'ordinateur.")
+                    : a-copier == 1 ? ", dont 1 qui n'est pas sur l'ordinateur."
+                    : ", dont \{a-copier} qui ne sont pas sur l'ordinateur.")
+                + (enlevees == 1 ? " Regardez-la bien." : " Regardez-les bien.")
+                + " Touchez une photo pour la garder sur le téléphone.";
+        }
+
+        liste := ListView {
+            vertical-stretch: 1;
+            property <length> ecart: 26px;
+            property <int> colonnes: max(1, Math.floor((self.visible-width - ecart) / (170px + ecart)));
+            property <length> case: (self.visible-width - ecart - colonnes * ecart) / colonnes;
+
+            for ligne in Math.ceil(total / colonnes): HorizontalLayout {
+                padding-left: liste.ecart;
+                padding-top: liste.ecart / 2;
+                padding-bottom: liste.ecart / 2;
+                spacing: liste.ecart;
+                alignment: start;
+                for colonne in colonnes: VerticalLayout {
+                    property <int> rang: ligne * colonnes + colonne;
+                    width: liste.case;
+                    alignment: start;
+                    if rang < total: CaseAVerifier {
+                        index: Appli.a-verifier[rang];
+                        cote: liste.case;
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            background: Theme.surface;
+            border-radius: Theme.arrondi;
+            border-width: 1px;
+            border-color: Theme.ligne;
+            drop-shadow-color: Theme.ombre;
+            drop-shadow-blur: 10px;
+            drop-shadow-offset-y: -1px;
+            HorizontalLayout {
+                padding: 12px;
+                padding-left: 20px;
+                spacing: Theme.espacement;
+                GrosBouton {
+                    dessin: "retour";
+                    texte: "Revenir au choix des photos";
+                    une-ligne: true;
+                    clique => { Appli.ecran = Ecran.choix; }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                GrosBouton {
+                    dessin: "poubelle";
+                    genre: Genre.jeter;
+                    texte: enlevees <= 1 ? "Continuer : enlever la photo" : "Continuer : enlever les \{enlevees} photos";
+                    une-ligne: true;
+                    actif: enlevees > 0;
+                    clique => { confirmation = true; }
+                }
+            }
+        }
+    }
+
+    if confirmation: ConfirmationEnlevement {
+        width: parent.width;
+        height: parent.height;
+        nombre: enlevees;
+        a-copier: a-copier;
+        annuler => { confirmation = false; }
+        enlever(copier-d-abord) => {
+            confirmation = false;
+            Appli.ecran = Ecran.copie;
+            Appli.enlever-choisies(copier-d-abord);
+        }
+    }
+}

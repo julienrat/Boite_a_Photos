@@ -1,0 +1,169 @@
+// La Boîte à Photos — fenêtre principale.
+// Avant de modifier l'interface, lire docs/UTILISATEURS.md et docs/INTERFACE.md.
+//
+// Organisation :
+//   theme.slint       couleurs et tailles (Theme)
+//   etat.slint        état partagé avec Rust (Appli) et types de données
+//   composants.slint  briques : GrosBouton, Tuile, Tirage, Presences, Dessin…
+//   accueil.slint     écran d'accueil
+//   choix.slint       choisir les photos à copier
+//   copie.slint       copie en cours, « C'est fait ! »
+//   photos.slint      « Mes photos » et la visionneuse
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Appli, Ecran, EtatCopie } from "etat.slint";
+import { BoutonOutil, Dessin, GrosBouton, Phrase } from "composants.slint";
+import { EcranAccueil } from "accueil.slint";
+import { EcranChoix, EcranVerification } from "choix.slint";
+import { EcranCopie, TextesCopie } from "copie.slint";
+import { EcranMesPhotos, EcranVisionneuse, TextesVisionneuse } from "photos.slint";
+import { EcranPoubelle } from "poubelle.slint";
+
+// Rust a besoin de ces types.
+export { Appli, Ecran, EtatCopie, Theme }
+export { EtatTelephone, PhotoAffichee, LigneDeGrille, PhotoDeLaPoubelle, SorteDeTelephone } from "etat.slint";
+
+// Le nom du logiciel avec son dessin de boîte, en haut de l'accueil.
+component Marque inherits HorizontalLayout {
+    spacing: 16px;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 48px;
+            height: 48px;
+            // Deux photos qui dépassent d'une boîte.
+            Rectangle { x: 8px; y: 5px; width: 20px; height: 17px; background: Theme.surface; border-width: 2px; border-color: Theme.texte; border-radius: 2px; }
+            Rectangle { x: 21px; y: 3px; width: 20px; height: 17px; background: Theme.jaune; border-width: 2px; border-color: Theme.texte; border-radius: 2px; }
+            Rectangle { x: 3px; y: 20px; width: 42px; height: 24px; background: Theme.surface; border-width: 2px; border-color: Theme.texte; border-radius: 4px; }
+            Rectangle { x: 17px; y: 30px; width: 14px; height: 2px; background: Theme.texte; }
+        }
+    }
+    Text {
+        text: "La Boîte à Photos";
+        font-size: Theme.titre-moyen;
+        font-weight: 800;
+        color: Theme.texte;
+        vertical-alignment: center;
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "La Boîte à Photos";
+    preferred-width: 1280px;
+    preferred-height: 900px;
+    min-width: 900px;
+    min-height: 680px;
+    background: Theme.fond;
+    default-font-size: Theme.texte-courant;
+
+    // Le bouton Retour dit où il ramène (règle 2) ; il n'existe pas pendant la copie.
+    property <bool> retour-visible: Appli.ecran != Ecran.accueil
+        && !(Appli.ecran == Ecran.copie && Appli.etat-copie == EtatCopie.en-cours);
+    property <string> retour-texte: Appli.ecran == Ecran.visionneuse ? "Revenir à mes photos"
+        : Appli.ecran == Ecran.verification ? "Revenir au choix des photos"
+        : "Revenir à l'accueil";
+    property <string> titre: Appli.ecran == Ecran.choix ? "Les photos du téléphone"
+        : Appli.ecran == Ecran.verification ? "Vérifier avant d'enlever"
+        : Appli.ecran == Ecran.poubelle ? "La poubelle"
+        : Appli.ecran == Ecran.copie ? TextesCopie.titre
+        : Appli.ecran == Ecran.mes-photos ? "Mes photos"
+        : Appli.ecran == Ecran.visionneuse ? TextesVisionneuse.titre
+        : "Bonjour !";
+
+    function revenir() {
+        if (Appli.ecran == Ecran.visionneuse) {
+            Appli.diaporama = false;
+            Appli.ecran = Ecran.mes-photos;
+        } else if (Appli.ecran == Ecran.verification) {
+            Appli.ecran = Ecran.choix;
+        } else {
+            Appli.message-visionneuse = "";
+            Appli.ecran = Ecran.accueil;
+        }
+    }
+
+    // Marge sur les côtés : le contenu reste centré, au plus `Theme.largeur-max` de large.
+    // Le contenu centré est placé par `x` (et non par une marge de layout) : Slint ne le compte
+    // alors pas dans la largeur minimale de la fenêtre, sinon il y aurait une boucle de calcul.
+    property <length> marge-cote: max(Theme.marge, (self.width - Theme.largeur-max) / 2);
+
+    VerticalLayout {
+        // --- Barre du haut : Retour · titre · Texte ---
+        Rectangle {
+            height: barre-haut.preferred-height;
+            background: Theme.surface;
+            drop-shadow-color: Theme.ombre;
+            drop-shadow-blur: 6px;
+            drop-shadow-offset-y: 1px;
+            barre-haut := HorizontalLayout {
+                x: marge-cote;
+                width: parent.width - 2 * marge-cote;
+                height: parent.height;
+                padding-top: 10px;
+                padding-bottom: 14px;
+                spacing: 18px;
+
+                if Appli.ecran == Ecran.accueil: Marque { }
+                if retour-visible: GrosBouton {
+                    dessin: "retour";
+                    texte: retour-texte;
+                    une-ligne: true;
+                    clique => { revenir(); }
+                }
+                Text {
+                    text: titre;
+                    font-size: Theme.titre-moyen;
+                    font-weight: 800;
+                    color: Theme.texte;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+                BoutonOutil {
+                    lettres: "Aa";
+                    // Le bouton dit ce qu'il va faire (règle 2) : trois tailles, puis retour
+                    // à la taille normale. La taille choisie est gardée pour la prochaine fois.
+                    texte: Theme.zoom < 1.2 ? "Agrandir le texte"
+                        : Theme.zoom < 1.4 ? "Encore plus grand"
+                        : "Texte normal";
+                    clique => {
+                        Theme.zoom = Theme.zoom < 1.2 ? 1.25 : Theme.zoom < 1.4 ? 1.5 : 1.0;
+                        Appli.garder-taille-du-texte(Theme.zoom);
+                    }
+                }
+            }
+        }
+
+        // --- L'écran du moment ---
+        // Accueil et copie : on peut faire défiler si le texte est très agrandi.
+        if Appli.ecran == Ecran.accueil || Appli.ecran == Ecran.copie: defilement := ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: defilement.visible-width;
+                padding-top: 10px;
+                padding-bottom: 10px;
+                padding-left: max(Theme.marge, (defilement.visible-width - Theme.largeur-max) / 2);
+                padding-right: max(Theme.marge, (defilement.visible-width - Theme.largeur-max) / 2);
+                if Appli.ecran == Ecran.accueil: EcranAccueil { }
+                if Appli.ecran == Ecran.copie: EcranCopie { }
+            }
+        }
+        // Les autres écrans ont leur propre défilement ; la visionneuse tient dans l'écran.
+        if Appli.ecran == Ecran.choix || Appli.ecran == Ecran.verification || Appli.ecran == Ecran.mes-photos || Appli.ecran == Ecran.visionneuse || Appli.ecran == Ecran.poubelle: Rectangle {
+            vertical-stretch: 1;
+            VerticalLayout {
+                x: marge-cote;
+                width: parent.width - 2 * marge-cote;
+                height: parent.height;
+                padding-top: 22px;
+                padding-bottom: Theme.marge;
+                if Appli.ecran == Ecran.choix: EcranChoix { vertical-stretch: 1; }
+                if Appli.ecran == Ecran.verification: EcranVerification { vertical-stretch: 1; }
+                if Appli.ecran == Ecran.poubelle: EcranPoubelle { vertical-stretch: 1; }
+                if Appli.ecran == Ecran.mes-photos: EcranMesPhotos { vertical-stretch: 1; }
+                if Appli.ecran == Ecran.visionneuse: EcranVisionneuse { vertical-stretch: 1; }
+            }
+        }
+    }
+}
