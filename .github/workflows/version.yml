@@ -1,0 +1,70 @@
+# Publie une version : il suffit d'envoyer une étiquette « v… » (par exemple v0.2.0).
+#   git tag v0.2.0 && git push origin v0.2.0
+# GitHub compile alors l'AppImage et la met sur la page « Releases ».
+#
+# Compilé sur Ubuntu 22.04 (glibc 2.35) : l'AppImage marche sur Linux Mint 21,
+# Ubuntu 22.04, Debian 12 et plus récents (voir README).
+name: Version (AppImage)
+
+on:
+  push:
+    tags: ["v*"]
+  # Lancé à la main (onglet Actions) : l'AppImage est construite et gardée comme
+  # « artefact », sans publier de version.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Paquets système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libfontconfig1-dev libxkbcommon-dev
+
+      - name: Rust
+        run: rustup toolchain install || rustup show
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Tests
+        run: cargo test --locked
+
+      - name: appimagetool
+        run: |
+          curl -fL -o "$RUNNER_TEMP/appimagetool" \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP/appimagetool"
+
+      - name: AppImage
+        env:
+          APPIMAGETOOL: ${{ runner.temp }}/appimagetool
+        run: packaging/appimage/construire.sh
+
+      - name: Garder l'AppImage (artefact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: La_Boite_a_Photos-x86_64.AppImage
+          path: target/appimage/La_Boite_a_Photos-x86_64.AppImage
+
+      # Le nom du fichier ne change pas d'une version à l'autre : le lien
+      # …/releases/latest/download/La_Boite_a_Photos-x86_64.AppImage donne toujours la
+      # dernière version.
+      - name: Publier la version
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          fichier=target/appimage/La_Boite_a_Photos-x86_64.AppImage
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$fichier" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$fichier" \
+              --title "La Boîte à Photos ${GITHUB_REF_NAME#v}" \
+              --notes-file packaging/appimage/notes-de-version.md
+          fi

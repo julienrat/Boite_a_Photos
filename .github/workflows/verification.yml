@@ -1,0 +1,35 @@
+# À chaque envoi sur GitHub : formatage, analyse (clippy) et tests.
+# Aucun téléphone n'est nécessaire (téléphone simulé, voir src/telephone/faux.rs).
+name: Vérification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verification:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Paquets système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libfontconfig1-dev libxkbcommon-dev
+
+      # rust-toolchain.toml choisit la version de Rust (stable, avec rustfmt et clippy).
+      - name: Rust
+        run: rustup toolchain install || rustup show
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Formatage
+        run: cargo fmt --check
+
+      - name: Analyse (clippy)
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --locked
