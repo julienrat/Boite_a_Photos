@@ -27,6 +27,8 @@ use boite_a_photos::copie::{
     copie_sur_ordinateur, copier_photos, est_deja_copiee, nouvelles_photos,
 };
 use boite_a_photos::doublons::{self, MemoireDesEmpreintes};
+use boite_a_photos::endroits::{DossiersDeLaPersonne, Endroit, endroits_possibles};
+use boite_a_photos::installation::{self, CeQuiManque};
 use boite_a_photos::menage::{SansCopie, enlever_plusieurs};
 use boite_a_photos::poubelle::{self, PhotoALaPoubelle};
 use boite_a_photos::rangement;
@@ -45,8 +47,8 @@ mod interface {
 }
 
 use interface::{
-    AppWindow, Appli, Ecran, EtatCopie, EtatTelephone, LigneDeGrille, PhotoAffichee,
-    PhotoDeLaPoubelle, Theme,
+    AppWindow, Appli, Ecran, EndroitAffiche, EtatCopie, EtatTelephone, LigneDeGrille,
+    PhotoAffichee, PhotoDeLaPoubelle, Theme,
 };
 
 /// Une image prête à envoyer au fil de l'interface.
@@ -94,6 +96,9 @@ struct Boite {
     /// Empreintes des photos du téléphone (recherche des doubles), gardées d'une
     /// actualisation à l'autre : la recherche n'est longue que la première fois.
     empreintes: Mutex<MemoireDesEmpreintes>,
+    /// Les endroits proposés sur l'écran « Où ranger les photos ? », dans l'ordre de
+    /// `Appli.endroits`.
+    endroits: Mutex<Vec<Endroit>>,
     /// Les photos de la dernière copie (leur chemin sur le téléphone) : « Faire de la
     /// place » propose d'enlever exactement celles-là.
     dernieres_copiees: Mutex<Vec<String>>,
@@ -142,6 +147,7 @@ fn main() -> Result<(), slint::PlatformError> {
         doubles: Mutex::new(HashSet::new()),
         montrer_doubles: AtomicBool::new(false),
         empreintes: Mutex::new(MemoireDesEmpreintes::default()),
+        endroits: Mutex::new(Vec::new()),
         dernieres_copiees: Mutex::new(Vec::new()),
         dossier_poubelle: poubelle::dossier_de_la_poubelle().unwrap_or_else(|| {
             eprintln!("Dossier personnel introuvable : poubelle dans le dossier courant.");
@@ -271,8 +277,27 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     let (b, f) = (Arc::clone(&boite), fenetre.as_weak());
-    appli.on_choisir_destination(move || choisir_destination(&b, f.clone()));
+    appli.on_ouvrir_endroits(move || ouvrir_les_endroits(&b, f.clone()));
+    let (b, f) = (Arc::clone(&boite), fenetre.as_weak());
+    appli.on_choisir_endroit(move |index| choisir_l_endroit(&b, f.clone(), index));
     appli.set_destination(chemin_lisible(&boite.racine()).into());
+
+    // Ce qui manquerait à l'ordinateur pour lire le téléphone (bureau sans gvfs…) : l'accueil
+    // le dit, avec la commande à donner à un proche.
+    let f = fenetre.as_weak();
+    thread::spawn(move || {
+        let manque = installation::chercher();
+        if manque != CeQuiManque::default() {
+            eprintln!("Il manque à l'ordinateur : {manque:?}");
+        }
+        let android = CeQuiManque::message_pour_un_proche(&manque.android);
+        let iphone = CeQuiManque::message_pour_un_proche(&manque.iphone);
+        let _ = f.upgrade_in_event_loop(move |fenetre| {
+            let appli = fenetre.global::<Appli>();
+            appli.set_manque_android(android.into());
+            appli.set_manque_iphone(iphone.into());
+        });
+    });
 
     let b = Arc::clone(&boite);
     appli.on_vignette_demandee(move |index| {
@@ -1249,46 +1274,85 @@ fn fin_d_action(boite: &Arc<Boite>, fenetre: slint::Weak<AppWindow>, message: St
     actualiser(boite, f);
 }
 
-/// Ouvre le choix d'un dossier (`zenity`, fourni avec le bureau GNOME), puis range les
-/// prochaines photos à cet endroit et le garde dans les réglages.
-fn choisir_destination(boite: &Arc<Boite>, fenetre: slint::Weak<AppWindow>) {
+/// « Où ranger les photos ? » : prépare la liste des endroits (dossiers de la personne,
+/// disques branchés), dans un fil : un disque peut être lent à répondre.
+fn ouvrir_les_endroits(boite: &Arc<Boite>, fenetre: slint::Weak<AppWindow>) {
+    if let Some(f) = fenetre.upgrade() {
+        let appli = f.global::<Appli>();
+        appli.set_message_destination("".into());
+        appli.set_endroits(ModelRc::default());
+    }
     let boite = Arc::clone(boite);
     thread::spawn(move || {
         let actuel = boite.racine();
-        let reponse = std::process::Command::new("zenity")
-            .args([
-                "--file-selection",
-                "--directory",
-                "--title=Où ranger les photos copiées ?",
-            ])
-            .arg(format!("--filename={}/", actuel.display()))
-            .output();
-        let message = match reponse {
-            // Annulé : rien ne change.
-            Ok(sortie) if !sortie.status.success() => return,
-            Ok(sortie) => {
-                let choisi = PathBuf::from(String::from_utf8_lossy(&sortie.stdout).trim());
-                if !choisi.is_dir() {
-                    return;
-                }
-                modifier_les_reglages(|reglages| reglages.destination = Some(choisi.clone()));
-                *verrou(&boite.racine) = choisi;
-                String::new()
-            }
-            Err(erreur) => {
-                eprintln!("zenity : {erreur}");
-                "Je n'arrive pas à ouvrir le choix de l'endroit. Demandez de l'aide à un proche."
-                    .to_owned()
-            }
+        let maison = std::env::var_os("HOME").map(PathBuf::from);
+        let dossiers = DossiersDeLaPersonne {
+            images: rangement::dossier_images(),
+            documents: rangement::dossier_de_la_personne("XDG_DOCUMENTS_DIR", "Documents"),
+            bureau: rangement::dossier_de_la_personne("XDG_DESKTOP_DIR", "Bureau"),
         };
-        let texte = chemin_lisible(&boite.racine());
-        let f = fenetre.clone();
+        let disques = maison
+            .as_deref()
+            .map(rangement::racines_des_disques)
+            .unwrap_or_default();
+        let endroits = endroits_possibles(&dossiers, &disques, &actuel);
+        let lignes: Vec<(String, String, String, bool, bool)> = endroits
+            .iter()
+            .map(|endroit| {
+                (
+                    endroit.nom.clone(),
+                    endroit.explication.clone(),
+                    chemin_lisible(&endroit.dossier),
+                    endroit.disque,
+                    endroit.dossier == actuel,
+                )
+            })
+            .collect();
+        *verrou(&boite.endroits) = endroits;
         let _ = fenetre.upgrade_in_event_loop(move |fenetre| {
-            let appli = fenetre.global::<Appli>();
-            appli.set_destination(texte.into());
-            appli.set_message_destination(message.into());
+            let lignes: Vec<EndroitAffiche> = lignes
+                .into_iter()
+                .map(
+                    |(nom, explication, chemin, disque, choisi)| EndroitAffiche {
+                        nom: nom.into(),
+                        explication: explication.into(),
+                        chemin: chemin.into(),
+                        disque,
+                        choisi,
+                    },
+                )
+                .collect();
+            fenetre
+                .global::<Appli>()
+                .set_endroits(ModelRc::from(Rc::new(VecModel::from(lignes))));
         });
-        actualiser(&boite, f);
+    });
+}
+
+/// La personne a touché un endroit : les prochaines photos copiées y seront rangées
+/// (gardé dans les réglages). Les photos déjà copiées ne bougent pas.
+fn choisir_l_endroit(boite: &Arc<Boite>, fenetre: slint::Weak<AppWindow>, index: i32) {
+    let Some(endroit) = usize::try_from(index)
+        .ok()
+        .and_then(|i| verrou(&boite.endroits).get(i).cloned())
+    else {
+        return;
+    };
+    let dossier = endroit.dossier;
+    *verrou(&boite.racine) = dossier.clone();
+    let texte = chemin_lisible(&dossier);
+    if let Some(f) = fenetre.upgrade() {
+        let appli = f.global::<Appli>();
+        appli.set_destination(texte.as_str().into());
+        appli.set_message_destination(
+            format!("C'est fait : les prochaines photos copiées seront rangées dans {texte}.")
+                .into(),
+        );
+    }
+    let boite = Arc::clone(boite);
+    thread::spawn(move || {
+        modifier_les_reglages(|reglages| reglages.destination = Some(dossier));
+        actualiser(&boite, fenetre);
     });
 }
 

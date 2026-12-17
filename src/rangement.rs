@@ -65,9 +65,16 @@ pub fn chemin_a_montrer(racine: &Path, annee: i32, mois: u32) -> Vec<String> {
 
 /// Un dossier écrit pour la personne : sans le début `/home/…`, les parties séparées
 /// par « › ». `/home/jeannine/Images/Photos du téléphone` → « Images › Photos du téléphone ».
+/// Sur un disque branché, sans `/media/jeannine/` : « CLE › Photos du téléphone ».
 pub fn chemin_lisible(dossier: &Path, maison: Option<&Path>) -> String {
     let relatif = maison
-        .and_then(|maison| dossier.strip_prefix(maison).ok())
+        .and_then(|maison| {
+            dossier.strip_prefix(maison).ok().or_else(|| {
+                racines_des_disques(maison)
+                    .iter()
+                    .find_map(|racine| dossier.strip_prefix(racine).ok())
+            })
+        })
         .unwrap_or(dossier);
     let parties: Vec<String> = relatif
         .components()
@@ -83,6 +90,31 @@ pub fn chemin_lisible(dossier: &Path, maison: Option<&Path>) -> String {
     }
 }
 
+/// Où le bureau monte les disques et les clés de la personne : `/media/<nom>` (Ubuntu,
+/// Mint, Debian) et `/run/media/<nom>` (Fedora…), `<nom>` étant celui du dossier personnel.
+pub fn racines_des_disques(maison: &Path) -> Vec<PathBuf> {
+    let Some(nom) = maison.file_name() else {
+        return Vec::new();
+    };
+    vec![
+        Path::new("/media").join(nom),
+        Path::new("/run/media").join(nom),
+    ]
+}
+
+/// Un dossier de la personne d'après `~/.config/user-dirs.dirs` (`XDG_DOCUMENTS_DIR`,
+/// `XDG_DESKTOP_DIR`…), sinon `~/<par_defaut>`.
+pub fn dossier_de_la_personne(cle_xdg: &str, par_defaut: &str) -> Option<PathBuf> {
+    let maison = PathBuf::from(std::env::var_os("HOME")?);
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| maison.join(".config"));
+    let depuis_xdg = std::fs::read_to_string(config.join("user-dirs.dirs"))
+        .ok()
+        .and_then(|contenu| lire_dossier_xdg(&contenu, cle_xdg, &maison));
+    Some(depuis_xdg.unwrap_or_else(|| maison.join(par_defaut)))
+}
+
 /// `…/Images/Photos du téléphone` pour l'utilisateur courant.
 pub fn racine_des_photos() -> Option<PathBuf> {
     dossier_images().map(|images| images.join(DOSSIER_PRINCIPAL))
@@ -90,23 +122,22 @@ pub fn racine_des_photos() -> Option<PathBuf> {
 
 /// Dossier « Images » de l'utilisateur (XDG_PICTURES_DIR), `~/Images` à défaut.
 pub fn dossier_images() -> Option<PathBuf> {
-    let maison = PathBuf::from(std::env::var_os("HOME")?);
-    let config = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| maison.join(".config"));
-    let depuis_xdg = std::fs::read_to_string(config.join("user-dirs.dirs"))
-        .ok()
-        .and_then(|contenu| lire_dossier_images_xdg(&contenu, &maison));
-    Some(depuis_xdg.unwrap_or_else(|| maison.join("Images")))
+    dossier_de_la_personne("XDG_PICTURES_DIR", "Images")
 }
 
 /// Lit la ligne `XDG_PICTURES_DIR="$HOME/Images"` d'un fichier `user-dirs.dirs`.
+#[cfg(test)]
 fn lire_dossier_images_xdg(contenu: &str, maison: &Path) -> Option<PathBuf> {
+    lire_dossier_xdg(contenu, "XDG_PICTURES_DIR", maison)
+}
+
+/// Lit la ligne `<cle>="$HOME/…"` d'un fichier `user-dirs.dirs`.
+fn lire_dossier_xdg(contenu: &str, cle: &str, maison: &Path) -> Option<PathBuf> {
     let valeur = contenu
         .lines()
         .map(str::trim)
         .filter(|ligne| !ligne.starts_with('#'))
-        .find_map(|ligne| ligne.strip_prefix("XDG_PICTURES_DIR="))?
+        .find_map(|ligne| ligne.strip_prefix(cle)?.strip_prefix('='))?
         .trim_matches('"');
     match valeur.strip_prefix("$HOME") {
         Some(reste) => Some(maison.join(reste.trim_start_matches('/'))),
@@ -178,6 +209,18 @@ mod tests {
             "media › disque › Photos"
         );
         assert_eq!(chemin_lisible(maison, Some(maison)), "Dossier personnel");
+        // Une clé branchée : sans « media › jeannine ».
+        assert_eq!(
+            chemin_lisible(
+                Path::new("/media/jeannine/CLE/Photos du téléphone"),
+                Some(maison)
+            ),
+            "CLE › Photos du téléphone"
+        );
+        assert_eq!(
+            chemin_lisible(Path::new("/run/media/jeannine/DISQUE"), Some(maison)),
+            "DISQUE"
+        );
     }
 
     #[test]
@@ -194,5 +237,14 @@ mod tests {
             Some(PathBuf::from("/data/photos"))
         );
         assert_eq!(lire_dossier_images_xdg("", maison), None);
+        assert_eq!(
+            lire_dossier_xdg(contenu, "XDG_DESKTOP_DIR", maison),
+            Some(PathBuf::from("/home/jeannine/Bureau"))
+        );
+        // Une clé dont le nom commence pareil n'est pas confondue.
+        assert_eq!(
+            lire_dossier_xdg("XDG_DESKTOP_DIRS=\"/x\"", "XDG_DESKTOP_DIR", maison),
+            None
+        );
     }
 }

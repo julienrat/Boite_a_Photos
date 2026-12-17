@@ -1,0 +1,118 @@
+// « Où ranger les photos ? » : quelques endroits simples, dans la Boîte elle-même (avant :
+// une fenêtre de dossiers du bureau, `zenity`, que le public ne connaît pas).
+// Images, Documents, Bureau, et les disques ou clés branchés (voir src/endroits.rs).
+// Un clic sur un endroit le choisit et ramène à l'accueil, qui dit « C'est fait : … ».
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Appli, Ecran } from "etat.slint";
+import { AnimationRecherche, Dessin, Phrase } from "composants.slint";
+
+// Un endroit : comme le choix du téléphone sur l'accueil, l'endroit retenu a un cadre noir
+// épais et une coche ; les autres sont sur fond gris doux. Ni jaune, ni vert, ni rouge.
+component ChoixEndroit inherits Rectangle {
+    in property <int> index;
+    property <bool> choisi: Appli.endroits[index].choisi;
+
+    min-height: max(Theme.hauteur-bouton, contenu.min-height);
+    border-radius: Theme.arrondi;
+    border-width: choisi ? 3px : 2px;
+    border-color: choisi ? Theme.bordure : Theme.bord-bouton;
+    background: zone.pressed ? Theme.surface-douce.darker(0.08)
+        : choisi ? Theme.surface
+        : zone.has-hover ? Theme.surface-douce.darker(0.03)
+        : Theme.surface-douce;
+    drop-shadow-color: choisi ? Theme.bordure : Theme.bord-bouton;
+    drop-shadow-blur: 0px;
+    drop-shadow-offset-y: zone.pressed ? 1px : Theme.relief;
+    accessible-role: button;
+    accessible-label: choisi ? "\{Appli.endroits[index].nom}, choisi" : Appli.endroits[index].nom;
+    accessible-description: Appli.endroits[index].explication;
+    accessible-action-default => { choisir(); }
+
+    function choisir() {
+        Appli.choisir-endroit(index);
+        Appli.ecran = Ecran.accueil;
+    }
+
+    contenu := HorizontalLayout {
+        padding: 14px;
+        padding-left: 18px;
+        padding-right: 20px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 38px;
+                height: 38px;
+                border-radius: 19px;
+                background: choisi ? Theme.texte : Theme.surface;
+                border-width: 3px;
+                border-color: Theme.texte;
+                if choisi: Dessin { forme: "coche"; couleur: Theme.surface; width: 24px; height: 24px; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Dessin {
+                forme: Appli.endroits[index].disque ? "disque" : "dossier";
+                width: Theme.dessin-bouton * 1.4;
+                height: self.width;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            horizontal-stretch: 1;
+            Text {
+                text: choisi ? "\{Appli.endroits[index].nom} (les photos vont ici aujourd'hui)" : Appli.endroits[index].nom;
+                font-size: Theme.texte-bouton;
+                font-weight: 700;
+                color: Theme.texte;
+                wrap: word-wrap;
+            }
+            Text {
+                text: Appli.endroits[index].explication;
+                font-size: Theme.texte-courant;
+                color: Theme.texte;
+                wrap: word-wrap;
+            }
+            Text {
+                text: Appli.endroits[index].chemin;
+                font-size: Theme.texte-courant;
+                color: Theme.texte-doux;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    zone := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.choisir(); }
+    }
+}
+
+export component EcranEndroit inherits VerticalLayout {
+    spacing: Theme.espacement;
+
+    Phrase {
+        text: "Touchez l'endroit où ranger les prochaines photos copiées. Les photos déjà copiées restent où elles sont.";
+    }
+
+    // La liste arrive en un instant (Rust regarde les dossiers et les disques branchés).
+    if Appli.endroits.length == 0: HorizontalLayout {
+        spacing: 14px;
+        alignment: start;
+        AnimationRecherche { width: 40px; }
+        Phrase { text: "Je regarde où ranger les photos…"; font-weight: 700; vertical-alignment: center; }
+    }
+
+    if Appli.endroits.length > 0: ListView {
+        vertical-stretch: 1;
+        for endroit[rang] in Appli.endroits: VerticalLayout {
+            padding-bottom: Theme.espacement;
+            padding-right: 8px;
+            ChoixEndroit { index: rang; }
+        }
+    }
+}

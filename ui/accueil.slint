@@ -397,6 +397,17 @@ component CarteBranchez inherits Rectangle {
                 spacing: 8px;
                 alignment: start;
                 horizontal-stretch: 1;
+                // Il manque quelque chose à l'ordinateur (bureau sans gvfs…) : sans cela, le
+                // téléphone ne sera jamais vu. C'est dit d'abord, avec la commande à donner à
+                // un proche (seule exception au lexique : ce message est pour le proche).
+                if !iphone && Appli.manque-android != "": Encadre {
+                    dessin: "attention";
+                    texte: Appli.manque-android;
+                }
+                if iphone && Appli.manque-iphone != "": Encadre {
+                    dessin: "attention";
+                    texte: Appli.manque-iphone;
+                }
                 if !iphone: Etape { numero: 1; texte: "Branchez le câble entre le téléphone et l'ordinateur."; }
                 if !iphone: Etape { numero: 2; texte: "Déverrouillez le téléphone : son écran doit être allumé."; }
                 if !iphone: Etape { numero: 3; texte: "Faites glisser un doigt du haut de l'écran du téléphone vers le bas. Touchez la ligne qui parle d'« USB » (souvent « Recharge de cet appareil via USB »)."; }
@@ -607,7 +618,10 @@ export component EcranAccueil inherits VerticalLayout {
                 dessin: "dossier";
                 texte: "Choisir un autre endroit";
                 une-ligne: true;
-                clique => { Appli.choisir-destination(); }
+                clique => {
+                    Appli.ecran = Ecran.endroit;
+                    Appli.ouvrir-endroits();
+                }
             }
         }
     }

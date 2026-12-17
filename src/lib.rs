@@ -11,6 +11,8 @@ pub mod bureau;
 pub mod copie;
 pub mod doublons;
 pub mod empreinte;
+pub mod endroits;
+pub mod installation;
 pub mod menage;
 pub mod poubelle;
 pub mod rangement;

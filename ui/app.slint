@@ -9,6 +9,7 @@
 //   choix.slint       choisir les photos à copier
 //   copie.slint       copie en cours, « C'est fait ! »
 //   photos.slint      « Mes photos » et la visionneuse
+//   endroit.slint     « Où ranger les photos ? »
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
@@ -19,10 +20,11 @@ import { EcranChoix, EcranVerification } from "choix.slint";
 import { EcranCopie, TextesCopie } from "copie.slint";
 import { EcranMesPhotos, EcranVisionneuse, TextesVisionneuse } from "photos.slint";
 import { EcranPoubelle } from "poubelle.slint";
+import { EcranEndroit } from "endroit.slint";
 
 // Rust a besoin de ces types.
 export { Appli, Ecran, EtatCopie, Theme }
-export { EtatTelephone, PhotoAffichee, LigneDeGrille, PhotoDeLaPoubelle, SorteDeTelephone } from "etat.slint";
+export { EtatTelephone, PhotoAffichee, LigneDeGrille, PhotoDeLaPoubelle, SorteDeTelephone, EndroitAffiche } from "etat.slint";
 
 // Le nom du logiciel avec son dessin de boîte, en haut de l'accueil.
 component Marque inherits HorizontalLayout {
@@ -66,6 +68,7 @@ export component AppWindow inherits Window {
     property <string> titre: Appli.ecran == Ecran.choix ? "Les photos du téléphone"
         : Appli.ecran == Ecran.verification ? "Vérifier avant d'enlever"
         : Appli.ecran == Ecran.poubelle ? "La poubelle"
+        : Appli.ecran == Ecran.endroit ? "Où ranger les photos ?"
         : Appli.ecran == Ecran.copie ? TextesCopie.titre
         : Appli.ecran == Ecran.mes-photos ? "Mes photos"
         : Appli.ecran == Ecran.visionneuse ? TextesVisionneuse.titre
@@ -150,7 +153,7 @@ export component AppWindow inherits Window {
             }
         }
         // Les autres écrans ont leur propre défilement ; la visionneuse tient dans l'écran.
-        if Appli.ecran == Ecran.choix || Appli.ecran == Ecran.verification || Appli.ecran == Ecran.mes-photos || Appli.ecran == Ecran.visionneuse || Appli.ecran == Ecran.poubelle: Rectangle {
+        if Appli.ecran == Ecran.choix || Appli.ecran == Ecran.verification || Appli.ecran == Ecran.mes-photos || Appli.ecran == Ecran.visionneuse || Appli.ecran == Ecran.poubelle || Appli.ecran == Ecran.endroit: Rectangle {
             vertical-stretch: 1;
             VerticalLayout {
                 x: marge-cote;
@@ -161,6 +164,7 @@ export component AppWindow inherits Window {
                 if Appli.ecran == Ecran.choix: EcranChoix { vertical-stretch: 1; }
                 if Appli.ecran == Ecran.verification: EcranVerification { vertical-stretch: 1; }
                 if Appli.ecran == Ecran.poubelle: EcranPoubelle { vertical-stretch: 1; }
+                if Appli.ecran == Ecran.endroit: EcranEndroit { vertical-stretch: 1; }
                 if Appli.ecran == Ecran.mes-photos: EcranMesPhotos { vertical-stretch: 1; }
                 if Appli.ecran == Ecran.visionneuse: EcranVisionneuse { vertical-stretch: 1; }
             }

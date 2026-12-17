@@ -13,6 +13,8 @@ export enum Ecran {
     visionneuse,
     // Les photos mises de côté (30 jours) : on peut les remettre.
     poubelle,
+    // « Où ranger les photos ? » : choisir l'endroit des prochaines copies.
+    endroit,
 }
 
 export enum EtatTelephone {
@@ -61,6 +63,20 @@ export struct LigneDeGrille {
     nombre: int,
 }
 
+// Un endroit où ranger les photos (écran « Où ranger les photos ? »).
+export struct EndroitAffiche {
+    // « Images », « Documents », « Bureau », ou le nom d'un disque branché.
+    nom: string,
+    // Une phrase pour la personne : où c'est, ce qu'il faut savoir.
+    explication: string,
+    // « Images › Photos du téléphone »
+    chemin: string,
+    // Un disque ou une clé (dessin de disque).
+    disque: bool,
+    // C'est là que les photos vont aujourd'hui (coche et cadre noir).
+    choisi: bool,
+}
+
 // Une photo de la poubelle.
 export struct PhotoDeLaPoubelle {
     vignette: image,
@@ -96,6 +112,10 @@ export global Appli {
     in property <[int]> a-verifier;
     // Phrase à montrer quand le téléphone n'est pas trouvé.
     in property <string> message-telephone;
+    // Ce qui manque à l'ordinateur pour lire un téléphone Android, ou un iPhone (vide :
+    // rien ne manque). Message à montrer à un proche, avec la commande d'installation.
+    in property <string> manque-android;
+    in property <string> manque-iphone;
     // Téléphone Android ou iPhone : choisi sur l'accueil, gardé d'une fois sur l'autre.
     in-out property <SorteDeTelephone> sorte-de-telephone: SorteDeTelephone.android;
 
@@ -126,6 +146,8 @@ export global Appli {
     // --- Où ranger les photos ---
     // « Images › Photos du téléphone »
     in property <string> destination;
+    // Les endroits proposés (remplis par Rust à l'ouverture de l'écran).
+    in property <[EndroitAffiche]> endroits;
     // Par exemple : le choix de l'endroit n'a pas pu s'ouvrir.
     in property <string> message-destination;
 
@@ -169,7 +191,10 @@ export global Appli {
     callback remettre(int);
 
     // Ouvre le choix d'un autre endroit où ranger les photos.
-    callback choisir-destination();
+    // Prépare la liste des endroits (dossiers de la personne, disques branchés).
+    callback ouvrir-endroits();
+    // Les prochaines photos copiées iront à l'endroit `index` de `endroits`.
+    callback choisir-endroit(int);
     // La largeur de la fenêtre a changé : Rust redécoupe les lignes des grilles.
     callback colonnes-changees(int);
     // Une case de grille vient d'apparaître à l'écran sans sa vignette : Rust la charge
