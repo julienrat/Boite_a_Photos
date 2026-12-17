@@ -38,7 +38,13 @@ install -m 644 "$ICI/boite-a-photos.desktop" "$APPDIR/boite-a-photos.desktop"
 install -m 644 "$ICI/boite-a-photos.desktop" "$APPDIR/usr/share/applications/"
 install -m 644 "$ICI/boite-a-photos.svg" "$APPDIR/boite-a-photos.svg"
 install -m 644 "$ICI/boite-a-photos.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/"
-ln -sf boite-a-photos.svg "$APPDIR/.DirIcon"
+# .DirIcon doit être une image PNG (appimagetool refusera bientôt une SVG) : avec
+# rsvg-convert (paquet librsvg2-bin) si possible, sinon un lien vers la SVG.
+if command -v rsvg-convert > /dev/null; then
+    rsvg-convert -w 256 -h 256 "$ICI/boite-a-photos.svg" -o "$APPDIR/.DirIcon"
+else
+    ln -sf boite-a-photos.svg "$APPDIR/.DirIcon"
+fi
 
 echo "==> Recherche d'appimagetool"
 OUTIL="${APPIMAGETOOL:-}"
