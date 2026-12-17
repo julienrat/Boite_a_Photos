@@ -92,9 +92,10 @@ pub fn vignette_de_fichier(chemin: &Path, cote: u32) -> Result<RgbImage, ErreurI
 
 /// Une image tirée du début d'une vidéo, réduite selon `format`.
 ///
-/// On demande l'aide d'un programme du bureau : `ffmpegthumbnailer` (celui qui fait les
-/// vignettes des vidéos dans le gestionnaire de fichiers de Linux Mint), sinon `ffmpeg`.
-/// Sans eux, une erreur : l'écran montre alors un dessin à la place de l'image.
+/// On demande l'aide d'un programme du bureau, le premier qui est là :
+/// `ffmpegthumbnailer` (vignettes des vidéos dans le gestionnaire de fichiers de Linux
+/// Mint), `totem-video-thumbnailer` (fourni avec le lecteur « Vidéos » d'Ubuntu et de GNOME),
+/// puis `ffmpeg`. Sans eux, une erreur : l'écran montre alors un dessin à la place.
 /// `chemin` peut être sur le téléphone (dossier gvfs) : seul le début de la vidéo est lu.
 pub fn image_d_une_video(chemin: &Path, format: Format) -> Result<RgbImage, ErreurImage> {
     let cote = match format {
@@ -114,6 +115,12 @@ pub fn image_d_une_video(chemin: &Path, format: Format) -> Result<RgbImage, Erre
         "-c".into(),
         "png".into(),
     ];
+    let totem: Vec<OsString> = vec![
+        "-s".into(),
+        taille.as_str().into(),
+        entree.into(),
+        image_tiree.into(),
+    ];
     let ffmpeg: Vec<OsString> = vec![
         "-v".into(),
         "error".into(),
@@ -127,16 +134,22 @@ pub fn image_d_une_video(chemin: &Path, format: Format) -> Result<RgbImage, Erre
         image_tiree.into(),
     ];
 
-    let reussi = [("ffmpegthumbnailer", ffmpegthumbnailer), ("ffmpeg", ffmpeg)]
-        .into_iter()
-        .any(|(programme, arguments)| {
-            lancer_et_attendre(programme, &arguments, ATTENTE_IMAGE_DE_VIDEO) && sortie.is_file()
-        });
+    let reussi = [
+        ("ffmpegthumbnailer", ffmpegthumbnailer),
+        ("totem-video-thumbnailer", totem),
+        ("ffmpeg", ffmpeg),
+    ]
+    .into_iter()
+    .any(|(programme, arguments)| {
+        lancer_et_attendre(programme, &arguments, ATTENTE_IMAGE_DE_VIDEO) && sortie.is_file()
+    });
     let image = if reussi {
         depuis_fichier(&sortie, format)
     } else {
         Err(ErreurImage {
-            detail: "ni ffmpegthumbnailer ni ffmpeg n'ont pu tirer une image de la vidéo".into(),
+            detail: "aucun programme (ffmpegthumbnailer, totem-video-thumbnailer, ffmpeg) \
+                     n'a pu tirer une image de la vidéo"
+                .into(),
         })
     };
     let _ = fs::remove_file(&sortie);
